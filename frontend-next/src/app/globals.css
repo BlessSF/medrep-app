@@ -1029,10 +1029,13 @@ td.actions-cell { width: 1%; white-space: nowrap; }
 .vm-ti.neutral { background:var(--a-soft); color:var(--a); }
 .vm-ti.out { background:var(--warn-soft); color:var(--warn); }
 .vm-ti.done { background:var(--green-soft); color:var(--green); }
+.vm-ti.late { background:#fdecea; color:var(--red); }
 .vm-totals > div:first-child { border-left:0; }
 .vm-totals dd { margin:0; font-size:21px; font-weight:750; line-height:1.15; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
 .vm-totals dt { margin-top:2px; font-size:11px; letter-spacing:.07em; text-transform:uppercase; color:var(--mute); }
-.vm .c-out { color:var(--warn); } .vm .c-done { color:var(--green); }
+.vm .c-out { color:var(--warn); } .vm .c-done { color:var(--green); } .vm .c-late { color:var(--red); }
+.vm-seg button.late.on { color:var(--red); }
+.vm-table td.vm-due-col.overdue .vm-date span:not(.ph) { color:var(--red); font-weight:700; }
 
 /* picker: a single row that scrolls sideways */
 .vm-strip-wrap { display:block; margin-bottom:18px; }

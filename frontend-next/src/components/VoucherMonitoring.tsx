@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import api, { ApiError } from '../api/client';
 import { exportVouchersWorkbook } from '../lib/exportVouchers';
 
-type Voucher = { id: number; name: string; beginning: number; given_out: number; availed: number };
+type Voucher = { id: number; name: string; beginning: number; given_out: number; availed: number; overdue?: number };
 type Item = {
   series_no: number;
   date_given: string | null;
@@ -29,6 +29,10 @@ const blank = (series: number): Item => ({
   series_no: series, date_given: null, customer_name: '', redeemed_by: '',
   payment_mode: '', remarks: '', date_availed: null, due_date: null, note: '',
 });
+// Today's date in Philippine time, as YYYY-MM-DD (matches the saved due dates).
+const todayISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+// Overdue = has a due date that has passed and has not been availed yet.
+const isOverdue = (i: Item | undefined, today: string) => !!i && !!i.due_date && !i.date_availed && i.due_date < today;
 const isGivenOut = (i?: Item) => !!i && (!!i.date_given || i.customer_name.trim() !== '');
 
 export default function VoucherMonitoring() {
@@ -44,7 +48,7 @@ export default function VoucherMonitoring() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<'all' | 'given' | 'availed'>('all');
+  const [filter, setFilter] = useState<'all' | 'given' | 'availed' | 'due' | 'overdue'>('all');
   const [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [save, setSave] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -198,11 +202,15 @@ export default function VoucherMonitoring() {
   // live counts for the open voucher (so tiles update instantly as you type)
   const liveOut = useMemo(() => Object.values(items).filter(isGivenOut).length, [items]);
   const liveAvailed = useMemo(() => Object.values(items).filter((i) => !!i.date_availed).length, [items]);
-  const rows = vouchers.map((v) => v.id === activeId ? { ...v, beginning, given_out: liveOut, availed: liveAvailed } : v);
+  const today = todayISO();
+  const liveDue = useMemo(() => Object.values(items).filter((i) => !!i.due_date).length, [items]);
+  const liveOverdue = useMemo(() => Object.values(items).filter((i) => isOverdue(i, today)).length, [items, today]);
+  const rows = vouchers.map((v) => v.id === activeId ? { ...v, beginning, given_out: liveOut, availed: liveAvailed, overdue: liveOverdue } : v);
   const active = rows.find((v) => v.id === activeId) || null;
   const totalOut = rows.reduce((s, v) => s + v.given_out, 0);
   const totalLeft = rows.reduce((s, v) => s + (v.beginning - v.given_out), 0);
   const totalAvailed = rows.reduce((s, v) => s + v.availed, 0);
+  const totalOverdue = rows.reduce((s, v) => s + (v.overdue || 0), 0);
 
   const pad = Math.max(3, String(beginning).length);
   const series = useMemo(() => {
@@ -212,6 +220,8 @@ export default function VoucherMonitoring() {
       const it = items[n];
       if (filter === 'given' && !isGivenOut(it)) continue;
       if (filter === 'availed' && !it?.date_availed) continue;
+      if (filter === 'due' && !it?.due_date) continue;
+      if (filter === 'overdue' && !isOverdue(it, today)) continue;
       if (needle) {
         const hay = [String(n), String(n).padStart(pad, '0'), it?.customer_name, it?.redeemed_by, it?.payment_mode, it?.remarks, it?.note, it?.date_given, it?.date_availed, it?.due_date]
           .filter(Boolean).join(' ').toLowerCase();
@@ -220,7 +230,7 @@ export default function VoucherMonitoring() {
       out.push(n);
     }
     return out;
-  }, [items, beginning, q, filter, pad]);
+  }, [items, beginning, q, filter, pad, today]);
 
   const pages = Math.max(1, Math.ceil(series.length / PAGE_SIZE));
   const safePage = Math.min(page, pages - 1);
@@ -303,6 +313,7 @@ export default function VoucherMonitoring() {
             <div><span className="vm-ti out"><StatusIcon state="out" size={18} /></span><section><dd className="c-out">{totalOut.toLocaleString()}</dd><dt>Given out</dt></section></div>
             <div><span className="vm-ti stock"><StatusIcon state="stock" size={18} /></span><section><dd>{totalLeft.toLocaleString()}</dd><dt>In stock</dt></section></div>
             <div><span className="vm-ti done"><StatusIcon state="availed" size={18} /></span><section><dd className="c-done">{totalAvailed.toLocaleString()}</dd><dt>Availed</dt></section></div>
+            <div><span className="vm-ti late"><StatusIcon state="overdue" size={18} /></span><section><dd className="c-late">{totalOverdue.toLocaleString()}</dd><dt>Overdue</dt></section></div>
           </dl>
         </header>
 
@@ -411,6 +422,8 @@ export default function VoucherMonitoring() {
                 <button className={filter === 'all' ? 'on' : ''} onClick={() => { setFilter('all'); setPage(0); }}>All</button>
                 <button className={filter === 'given' ? 'on' : ''} onClick={() => { setFilter('given'); setPage(0); }}><StatusIcon state="out" size={14} />Given out <em>{liveOut}</em></button>
                 <button className={filter === 'availed' ? 'on' : ''} onClick={() => { setFilter('availed'); setPage(0); }}><StatusIcon state="availed" size={14} />Availed <em>{liveAvailed}</em></button>
+                <button className={filter === 'due' ? 'on' : ''} onClick={() => { setFilter('due'); setPage(0); }}><StatusIcon state="due" size={14} />With due <em>{liveDue}</em></button>
+                <button className={'late' + (filter === 'overdue' ? ' on' : '')} onClick={() => { setFilter('overdue'); setPage(0); }}><StatusIcon state="overdue" size={14} />Overdue <em>{liveOverdue}</em></button>
               </div>
               <form className="vm-range" onSubmit={selectRange}>
                 <input aria-label="Series numbers to select" placeholder="Select series, e.g. 1-50, 75" value={rangeText}
@@ -486,7 +499,7 @@ export default function VoucherMonitoring() {
                         <td><select value={it.remarks} onChange={(e) => patch(n, { remarks: e.target.value }, true)}>
                           <option value="">—</option>{REMARKS.map((o) => <option key={o}>{o}</option>)}</select></td>
                         <td><DateField value={it.date_availed} onChange={(v) => patch(n, { date_availed: v }, true)} /></td>
-                        <td className="vm-due-col"><DateField value={it.due_date} onChange={(v) => patch(n, { due_date: v }, true)} /></td>
+                        <td className={'vm-due-col' + (isOverdue(it, today) ? ' overdue' : '')}><DateField value={it.due_date} onChange={(v) => patch(n, { due_date: v }, true)} /></td>
                         <td><input placeholder="Add note" value={it.note} onChange={(e) => patch(n, { note: e.target.value }, false)} onBlur={() => saveCurrent(n)} /></td>
                       </tr>
                     );
@@ -590,7 +603,13 @@ const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLin
 type RowState = 'stock' | 'out' | 'availed';
 
 // One icon per state, so the status reads without relying on colour alone.
-function StatusIcon({ state, size = 15 }: { state: RowState | ''; size?: number }) {
+function StatusIcon({ state, size = 15 }: { state: RowState | 'due' | 'overdue' | ''; size?: number }) {
+  if (state === 'due') {
+    return <svg width={size} height={size} viewBox="0 0 24 24" {...stroke}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>;
+  }
+  if (state === 'overdue') {
+    return <svg width={size} height={size} viewBox="0 0 24 24" {...stroke}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+  }
   if (state === 'availed') {
     return <svg width={size} height={size} viewBox="0 0 24 24" {...stroke}><circle cx="12" cy="12" r="9" /><path d="m8 12.5 3 3 5-6" /></svg>;
   }

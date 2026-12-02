@@ -85,10 +85,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     $stmt = $conn->prepare("SELECT v.id, v.name, v.beginning,
             COALESCE(SUM(i.date_given IS NOT NULL OR i.customer_name <> ''), 0) AS given_out,
-            COALESCE(SUM(i.date_availed IS NOT NULL), 0) AS availed
+            COALESCE(SUM(i.date_availed IS NOT NULL), 0) AS availed,
+            COALESCE(SUM(i.due_date IS NOT NULL AND i.date_availed IS NULL AND i.due_date < ?), 0) AS overdue
         FROM vouchers v LEFT JOIN voucher_items i ON i.voucher_id = v.id
         WHERE v.branch = ? GROUP BY v.id, v.name, v.beginning ORDER BY v.id");
-    $stmt->bind_param('s', $branch);
+    // Overdue = due date is before today (Philippine time) and not yet availed.
+    $today = (new DateTime('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+    $stmt->bind_param('ss', $today, $branch);
     $stmt->execute();
     $res = $stmt->get_result();
     $list = [];
@@ -96,6 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $list[] = [
             'id' => (int)$r['id'], 'name' => $r['name'], 'beginning' => (int)$r['beginning'],
             'given_out' => (int)$r['given_out'], 'availed' => (int)$r['availed'],
+            'overdue' => (int)$r['overdue'],
         ];
     }
     $stmt->close();
