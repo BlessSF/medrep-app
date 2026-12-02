@@ -10,6 +10,7 @@ export type ExportItem = {
   payment_mode: string;
   remarks: string;
   date_availed: string | null;
+  due_date?: string | null;
   note: string;
 };
 export type ExportVoucher = { name: string; beginning: number; items: ExportItem[] };
@@ -101,7 +102,7 @@ export async function exportVouchersWorkbook(branch: string | null, vouchers: Ex
     });
     ws.columns = [
       { width: 11 }, { width: 14 }, { width: 18 }, { width: 28 }, { width: 24 },
-      { width: 17 }, { width: 16 }, { width: 18 }, { width: 28 },
+      { width: 17 }, { width: 16 }, { width: 18 }, { width: 18 }, { width: 28 },
     ];
 
     let out = 0, availed = 0;
@@ -110,14 +111,14 @@ export async function exportVouchersWorkbook(branch: string | null, vouchers: Ex
       if (it?.date_availed) availed++;
       if (isGivenOut(it)) out++;
     }
-    title(ws, v.name.toUpperCase(), `Voucher Monitoring  ·  ${branch || 'All branches'}  ·  Exported ${stamp}`, 9);
+    title(ws, v.name.toUpperCase(), `Voucher Monitoring  ·  ${branch || 'All branches'}  ·  Exported ${stamp}`, 10);
 
     // stat tiles on rows 4-5
     const tiles: [string, number, string][] = [
       ['BEGINNING', v.beginning, '1F1A15'], ['GIVEN OUT', out, 'A96A0C'],
       ['AVAILED', availed, '2E7D4F'], ['IN STOCK', v.beginning - out, '1F1A15'],
     ];
-    const tileCols: [number, number][] = [[1, 2], [3, 4], [5, 6], [7, 9]];
+    const tileCols: [number, number][] = [[1, 2], [3, 4], [5, 6], [7, 10]];
     tiles.forEach(([label, value, color], i) => {
       const [c1, c2] = tileCols[i];
       ws.mergeCells(4, c1, 4, c2); ws.mergeCells(5, c1, 5, c2);
@@ -133,7 +134,7 @@ export async function exportVouchersWorkbook(branch: string | null, vouchers: Ex
     });
     ws.getRow(4).height = 18; ws.getRow(5).height = 32;
 
-    headerRow(ws, 8, ['Series no.', 'Status', 'Date given', 'Customer name', 'Redeemed by', 'Payment', 'Remarks', 'Date availed', 'Note (c/o Acctng)']);
+    headerRow(ws, 8, ['Series no.', 'Status', 'Date given', 'Customer name', 'Redeemed by', 'Payment', 'Remarks', 'Date availed', 'Due date', 'Note (c/o Acctng)']);
 
     for (let s = 1; s <= v.beginning; s++) {
       const it = map.get(s);
@@ -142,7 +143,7 @@ export async function exportVouchersWorkbook(branch: string | null, vouchers: Ex
       r.values = [
         String(s).padStart(pad, '0'), state, toDate(it?.date_given || null),
         it?.customer_name || '', it?.redeemed_by || '', it?.payment_mode || '', it?.remarks || '',
-        toDate(it?.date_availed || null), it?.note || '',
+        toDate(it?.date_availed || null), toDate(it?.due_date || null), it?.note || '',
       ];
       const band = s % 2 === 0 ? 'FFF9F6F1' : WHITE;
       r.eachCell({ includeEmpty: true }, (c: any, col: number) => {
@@ -150,16 +151,17 @@ export async function exportVouchersWorkbook(branch: string | null, vouchers: Ex
         c.border = box;
         c.fill = fill(band.slice(2));
         c.alignment = { vertical: 'middle', indent: 1, horizontal: 'left' };
-        if (col === 3 || col === 8) c.numFmt = 'mmm d, yyyy';
+        if (col === 3 || col === 8 || col === 9) c.numFmt = 'mmm d, yyyy';
       });
       const sc = r.getCell(1); sc.font = font({ size: 10.5, bold: true, name: 'Consolas' });
       const st = r.getCell(2); st.alignment = { vertical: 'middle', horizontal: 'center' };
       if (state === 'Availed') { st.fill = fill('E7F4EC'); st.font = font({ size: 10.5, bold: true, color: { argb: 'FF2E7D4F' } }); }
       else if (state === 'Given out') { st.fill = fill('FCF0D6'); st.font = font({ size: 10.5, bold: true, color: { argb: 'FFA96A0C' } }); }
       else { st.font = font({ size: 10.5, color: { argb: 'FF8A7D70' } }); }
+      r.getCell(9).fill = fill('FFF59D'); // Due date: yellow
       r.height = 20;
     }
-    ws.autoFilter = { from: { row: 8, column: 1 }, to: { row: 8 + Math.max(1, v.beginning), column: 9 } };
+    ws.autoFilter = { from: { row: 8, column: 1 }, to: { row: 8 + Math.max(1, v.beginning), column: 10 } };
     ws.pageSetup.printTitlesRow = '8:8';
     rows.push({ name: v.name, beginning: v.beginning, out, availed, sheet: sheetName });
   }

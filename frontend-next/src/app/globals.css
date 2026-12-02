@@ -1183,6 +1183,9 @@ td.actions-cell { width: 1%; white-space: nowrap; }
 .vm-table input.vm-check { flex:none; width:16px; height:16px; min-width:16px; margin:0 0 0 4px; padding:0; accent-color:var(--a); cursor:pointer; }
 .vm-table input.vm-check:disabled { cursor:default; }
 .vm-table tbody tr.picked td, .vm-table tbody tr.picked:hover td { background:#fbf0e4; }
+/* Due date column: always highlighted yellow */
+.vm-table thead th.vm-due-col { background:#fff176; color:#5c4a00; }
+.vm-table tbody td.vm-due-col, .vm-table tbody tr:hover td.vm-due-col, .vm-table tbody tr.availed td.vm-due-col, .vm-table tbody tr.picked td.vm-due-col { background:#fff9c4; }
 .vm-range { display:flex; gap:6px; flex:0 1 330px; min-width:240px; }
 .vm-range input { flex:1; min-width:0; padding:8px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); font:inherit; font-size:13.5px; }
 .vm-range input:focus { outline:2px solid var(--a); outline-offset:-1px; }

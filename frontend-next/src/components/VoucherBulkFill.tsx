@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Modal } from './ui';
 
-export type BulkField = 'date_given' | 'customer_name' | 'redeemed_by' | 'payment_mode' | 'remarks' | 'date_availed' | 'note';
+export type BulkField = 'date_given' | 'customer_name' | 'redeemed_by' | 'payment_mode' | 'remarks' | 'date_availed' | 'due_date' | 'note';
 export type BulkChanges = Partial<Record<BulkField, string>>;
 type RowValues = Partial<Record<BulkField, string | null>>;
 
@@ -102,6 +102,7 @@ export function BulkFillModal({ rows, label, paymentModes, remarks, saving, onAp
           {choice('payment_mode', 'Payment', paymentModes)}
           {choice('remarks', 'Remarks', remarks)}
           {date('date_availed', 'Date availed')}
+          {date('due_date', 'Due date')}
           <div className="vm-bulk-wide">{text('note', 'Note (c/o Acctng)', 'No change', 500)}</div>
         </div>
 

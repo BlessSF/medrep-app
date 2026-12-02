@@ -35,9 +35,15 @@ $conn->query("CREATE TABLE IF NOT EXISTS voucher_items (
     payment_mode VARCHAR(50) NOT NULL DEFAULT '',
     remarks VARCHAR(50) NOT NULL DEFAULT '',
     date_availed DATE NULL,
+    due_date DATE NULL,
     note VARCHAR(500) NOT NULL DEFAULT '',
     UNIQUE KEY voucher_series (voucher_id, series_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+// Existing databases: add the due_date column automatically the first time this runs.
+$has_due = $conn->query("SHOW COLUMNS FROM voucher_items LIKE 'due_date'");
+if ($has_due && $has_due->num_rows === 0) {
+    $conn->query('ALTER TABLE voucher_items ADD COLUMN due_date DATE NULL AFTER date_availed');
+}
 
 const MAX_BEGINNING = 100000;
 const MAX_BULK = 1000;
@@ -63,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (isset($_GET['id'])) {
         $v = get_voucher($conn, (int)$_GET['id'], $branch);
         $vid = (int)$v['id'];
-        $stmt = $conn->prepare('SELECT series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, note
+        $stmt = $conn->prepare('SELECT series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, due_date, note
                                 FROM voucher_items WHERE voucher_id = ? ORDER BY series_no');
         $stmt->bind_param('i', $vid);
         $stmt->execute();
@@ -119,7 +125,7 @@ if ($action === 'save_bulk') {
 
     $input = (array)($data['changes'] ?? []);
     $limits = ['date_given' => 0, 'customer_name' => 255, 'redeemed_by' => 255,
-        'payment_mode' => 50, 'remarks' => 50, 'date_availed' => 0, 'note' => 500];
+        'payment_mode' => 50, 'remarks' => 50, 'date_availed' => 0, 'due_date' => 0, 'note' => 500];
     $changes = [];
     foreach ($limits as $key => $limit) {
         $value = trim((string)($input[$key] ?? ''));
@@ -135,14 +141,14 @@ if ($action === 'save_bulk') {
     $only_empty = !empty($data['only_empty']);
 
     $labels = ['date_given' => 'date given', 'customer_name' => 'customer', 'redeemed_by' => 'redeemed by',
-        'payment_mode' => 'payment', 'remarks' => 'remarks', 'date_availed' => 'date availed', 'note' => 'note'];
+        'payment_mode' => 'payment', 'remarks' => 'remarks', 'date_availed' => 'date availed', 'due_date' => 'due date', 'note' => 'note'];
     $pad = max(3, strlen((string)$max_series));
     $replaced = []; // rows where existing data was overwritten, for the audit log
     $changed = [];
 
     $conn->begin_transaction();
     try {
-        $stmt = $conn->prepare('SELECT series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, note
+        $stmt = $conn->prepare('SELECT series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, due_date, note
                                 FROM voucher_items WHERE voucher_id = ? AND series_no BETWEEN ? AND ? FOR UPDATE');
         $first = $list[0];
         $last = $list[count($list) - 1];
@@ -154,11 +160,11 @@ if ($action === 'save_bulk') {
         $stmt->close();
 
         $upsert = $conn->prepare('INSERT INTO voucher_items
-            (voucher_id, series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, note)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (voucher_id, series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, due_date, note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE date_given = VALUES(date_given), customer_name = VALUES(customer_name),
               redeemed_by = VALUES(redeemed_by), payment_mode = VALUES(payment_mode), remarks = VALUES(remarks),
-              date_availed = VALUES(date_availed), note = VALUES(note)');
+              date_availed = VALUES(date_availed), due_date = VALUES(due_date), note = VALUES(note)');
 
         foreach ($list as $series) {
             $old = $existing[$series] ?? [];
@@ -176,8 +182,9 @@ if ($action === 'save_bulk') {
 
             $date_given = $row['date_given'] === '' ? null : $row['date_given'];
             $date_availed = $row['date_availed'] === '' ? null : $row['date_availed'];
-            $upsert->bind_param('iisssssss', $vid, $series, $date_given, $row['customer_name'], $row['redeemed_by'],
-                $row['payment_mode'], $row['remarks'], $date_availed, $row['note']);
+            $due_date = $row['due_date'] === '' ? null : $row['due_date'];
+            $upsert->bind_param('iissssssss', $vid, $series, $date_given, $row['customer_name'], $row['redeemed_by'],
+                $row['payment_mode'], $row['remarks'], $date_availed, $due_date, $row['note']);
             if (!$upsert->execute()) throw new RuntimeException('Could not save row ' . $series);
 
             $changed[] = $series;
@@ -268,6 +275,7 @@ if ($action === 'save_item') {
 
     $date_given   = clean_date($data['date_given'] ?? '');
     $date_availed = clean_date($data['date_availed'] ?? '');
+    $due_date     = clean_date($data['due_date'] ?? '');
     $customer = mb_substr(trim($data['customer_name'] ?? ''), 0, 255);
     $redeemed = mb_substr(trim($data['redeemed_by'] ?? ''), 0, 255);
     $payment  = mb_substr(trim($data['payment_mode'] ?? ''), 0, 50);
@@ -275,13 +283,13 @@ if ($action === 'save_item') {
     $note     = mb_substr(trim($data['note'] ?? ''), 0, 500);
 
     // Remember what the row looked like so the audit log can say what changed.
-    $prev_stmt = $conn->prepare('SELECT date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, note FROM voucher_items WHERE voucher_id = ? AND series_no = ?');
+    $prev_stmt = $conn->prepare('SELECT date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, due_date, note FROM voucher_items WHERE voucher_id = ? AND series_no = ?');
     $prev_stmt->bind_param('ii', $vid, $series);
     $prev_stmt->execute();
     $prev = $prev_stmt->get_result()->fetch_assoc();
     $prev_stmt->close();
 
-    $empty = $date_given === null && $date_availed === null
+    $empty = $date_given === null && $date_availed === null && $due_date === null
         && $customer === '' && $redeemed === '' && $payment === '' && $remarks === '' && $note === '';
 
     if ($empty) {
@@ -289,21 +297,21 @@ if ($action === 'save_item') {
         $stmt->bind_param('ii', $vid, $series);
     } else {
         $stmt = $conn->prepare('INSERT INTO voucher_items
-            (voucher_id, series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, note)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (voucher_id, series_no, date_given, customer_name, redeemed_by, payment_mode, remarks, date_availed, due_date, note)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE date_given = VALUES(date_given), customer_name = VALUES(customer_name),
               redeemed_by = VALUES(redeemed_by), payment_mode = VALUES(payment_mode), remarks = VALUES(remarks),
-              date_availed = VALUES(date_availed), note = VALUES(note)');
-        $stmt->bind_param('iisssssss', $vid, $series, $date_given, $customer, $redeemed, $payment, $remarks, $date_availed, $note);
+              date_availed = VALUES(date_availed), due_date = VALUES(due_date), note = VALUES(note)');
+        $stmt->bind_param('iissssssss', $vid, $series, $date_given, $customer, $redeemed, $payment, $remarks, $date_availed, $due_date, $note);
     }
     if (!$stmt->execute()) { $stmt->close(); json_error('Could not save.', 500); }
     $stmt->close();
 
     $now = ['date_given' => (string)$date_given, 'customer_name' => $customer, 'redeemed_by' => $redeemed,
-        'payment_mode' => $payment, 'remarks' => $remarks, 'date_availed' => (string)$date_availed, 'note' => $note];
+        'payment_mode' => $payment, 'remarks' => $remarks, 'date_availed' => (string)$date_availed, 'due_date' => (string)$due_date, 'note' => $note];
     $before = $prev ?: array_fill_keys(array_keys($now), '');
     $labels = ['date_given' => 'date given', 'customer_name' => 'customer', 'redeemed_by' => 'redeemed by',
-        'payment_mode' => 'payment', 'remarks' => 'remarks', 'date_availed' => 'date availed', 'note' => 'note'];
+        'payment_mode' => 'payment', 'remarks' => 'remarks', 'date_availed' => 'date availed', 'due_date' => 'due date', 'note' => 'note'];
     $changes = [];
     foreach ($labels as $key => $label) {
         $old = (string)($before[$key] ?? '');

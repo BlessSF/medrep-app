@@ -17,6 +17,7 @@ type Item = {
   payment_mode: string;
   remarks: string;
   date_availed: string | null;
+  due_date: string | null;
   note: string;
 };
 
@@ -26,7 +27,7 @@ const PAGE_SIZE = 50;
 
 const blank = (series: number): Item => ({
   series_no: series, date_given: null, customer_name: '', redeemed_by: '',
-  payment_mode: '', remarks: '', date_availed: null, note: '',
+  payment_mode: '', remarks: '', date_availed: null, due_date: null, note: '',
 });
 const isGivenOut = (i?: Item) => !!i && (!!i.date_given || i.customer_name.trim() !== '');
 
@@ -212,7 +213,7 @@ export default function VoucherMonitoring() {
       if (filter === 'given' && !isGivenOut(it)) continue;
       if (filter === 'availed' && !it?.date_availed) continue;
       if (needle) {
-        const hay = [String(n), String(n).padStart(pad, '0'), it?.customer_name, it?.redeemed_by, it?.payment_mode, it?.remarks, it?.note, it?.date_given, it?.date_availed]
+        const hay = [String(n), String(n).padStart(pad, '0'), it?.customer_name, it?.redeemed_by, it?.payment_mode, it?.remarks, it?.note, it?.date_given, it?.date_availed, it?.due_date]
           .filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(needle)) continue;
       }
@@ -455,12 +456,12 @@ export default function VoucherMonitoring() {
                       </span>
                     </th><th>Status</th><th>Date given</th><th>Customer name</th>
                     <th>Redeemed by</th><th>Payment</th><th>Remarks</th>
-                    <th>Date availed</th><th>Note (c/o Acctng)</th>
+                    <th>Date availed</th><th className="vm-due-col">Due date</th><th>Note (c/o Acctng)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {visible.length === 0 && (
-                    <tr><td colSpan={9} className="vm-empty">Nothing matches your search.</td></tr>
+                    <tr><td colSpan={10} className="vm-empty">Nothing matches your search.</td></tr>
                   )}
                   {visible.map((n) => {
                     const it = items[n] || blank(n);
@@ -485,6 +486,7 @@ export default function VoucherMonitoring() {
                         <td><select value={it.remarks} onChange={(e) => patch(n, { remarks: e.target.value }, true)}>
                           <option value="">—</option>{REMARKS.map((o) => <option key={o}>{o}</option>)}</select></td>
                         <td><DateField value={it.date_availed} onChange={(v) => patch(n, { date_availed: v }, true)} /></td>
+                        <td className="vm-due-col"><DateField value={it.due_date} onChange={(v) => patch(n, { due_date: v }, true)} /></td>
                         <td><input placeholder="Add note" value={it.note} onChange={(e) => patch(n, { note: e.target.value }, false)} onBlur={() => saveCurrent(n)} /></td>
                       </tr>
                     );
@@ -607,4 +609,3 @@ const PlusIcon = () => <svg width="15" height="15" viewBox="0 0 24 24" {...strok
 const SearchIcon = () => <svg className="vm-search-ico" width="16" height="16" viewBox="0 0 24 24" {...stroke}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>;
 const DownloadIcon = () => <svg width="15" height="15" viewBox="0 0 24 24" {...stroke}><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>;
 const TrashIcon = () => <svg width="15" height="15" viewBox="0 0 24 24" {...stroke}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
-
