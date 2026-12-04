@@ -6,7 +6,8 @@ import Layout from '../../../components/Layout';
 import RequireAuth from '../../../components/RequireAuth';
 import { Banner } from '../../../components/ui';
 import api, { ApiError } from '../../../api/client';
-import { IconEdit } from '../../../components/icons';
+import { IconEdit, IconTrash, IconDownload, IconPlus, IconSearch, IconTick, IconX, IconSheet, IconFileText } from '../../../components/icons';
+import { dateStr } from '../../../lib/format';
 
 function CompaniesPage() {
   const [companies, setCompanies] = useState<any[]>([]);
@@ -55,58 +56,77 @@ function CompaniesPage() {
 
   return (
     <Layout>
-      <div className="topline"><h1>Companies</h1></div>
-      <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
-
-      <div className="card" style={{ marginBottom: 20 }}>
-        <form onSubmit={addCompany} className="form-row">
-          <div className="field">
-            <label>Company name</label>
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Acme Corp" required />
+      <div className="mr">
+        <div className="mr-head">
+          <div>
+            <h1>Companies</h1>
+            <p>{companies.length} on file. Click a name to see its medreps.</p>
           </div>
-          <div className="field" style={{ flex: '0 0 auto', minWidth: 0 }}>
-            <label>&nbsp;</label>
-            <button className="btn" type="submit">+ Add company</button>
+          <div className="mr-head-actions">
+            <a className="mr-btn" href={api.rawUrl('/export.php')}><IconFileText /> Export all as CSV</a>
+            <a className="mr-btn" href={api.rawUrl('/export.php?format=xlsx')}><IconSheet /> Export by company as Excel</a>
           </div>
-        </form>
-      </div>
+        </div>
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-        <a className="btn secondary" href={api.rawUrl('/export.php')}>⇩ Download all (CSV)</a>
-        <a className="btn secondary" href={api.rawUrl('/export.php?format=xlsx')}>⇩ Download all, by company (Excel)</a>
-      </div>
+        <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
 
-      <div className="card">
-        <input className="search-input" placeholder="Search companies…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 12 }} />
-        <table>
-          <thead><tr><th>Company</th><th>Records</th><th>Added</th><th>Actions</th></tr></thead>
-          <tbody>
-            {filtered.length === 0 && <tr><td colSpan={4} className="empty-state">No companies yet.</td></tr>}
-            {filtered.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  {renaming === c.id ? (
-                    <span style={{ display: 'flex', gap: 6 }}>
-                      <input value={renameValue} onChange={(e) => setRenameValue(e.target.value)} autoFocus />
-                      <button className="btn small" onClick={() => saveRename(c.id)}>Save</button>
-                    </span>
-                  ) : (
-                    <>
-                      <Link href={`/admin/companies/${encodeURIComponent(c.name)}`}>{c.name}</Link>{' '}
-                      <button className="icon-btn" title="Rename" onClick={() => { setRenaming(c.id); setRenameValue(c.name); }}><IconEdit /></button>
-                    </>
-                  )}
-                </td>
-                <td><span className="badge active">{c.record_count}</span></td>
-                <td>{c.created_at}</td>
-                <td style={{ display: 'flex', gap: 6 }}>
-                  <a className="btn secondary small" href={api.rawUrl(`/export.php?company=${encodeURIComponent(c.name)}`)}>Download</a>
-                  <button className="btn danger small" onClick={() => del(c.id, c.name)}>Delete</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="mr-bar">
+          <form className="mr-add" onSubmit={addCompany}>
+            <div className="mr-field plain">
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New company name" aria-label="New company name" required />
+            </div>
+            <button className="mr-btn solid" type="submit"><IconPlus /> Add company</button>
+          </form>
+          <div className="mr-field search">
+            <IconSearch />
+            <input placeholder="Search companies" aria-label="Search companies" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="mr-panel mr-wrap">
+          <table className="mr-table">
+            <thead>
+              <tr><th>Company</th><th>Records</th><th>Added</th><th className="r">Actions</th></tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 && (
+                <tr><td colSpan={4} className="mr-empty">{q ? 'No company matches that search.' : 'No companies yet. Add the first one above.'}</td></tr>
+              )}
+              {filtered.map((c) => (
+                <tr key={c.id}>
+                  <td>
+                    {renaming === c.id ? (
+                      <form className="mr-rename" onSubmit={(e) => { e.preventDefault(); saveRename(c.id); }}>
+                        <input value={renameValue} onChange={(e) => setRenameValue(e.target.value)} autoFocus aria-label="Company name" />
+                        <button type="submit" className="mr-ib ok" title="Save name" aria-label="Save name"><IconTick /></button>
+                        <button type="button" className="mr-ib" title="Cancel" aria-label="Cancel" onClick={() => setRenaming(null)}><IconX /></button>
+                      </form>
+                    ) : (
+                      <span className="mr-co">
+                        <Link href={`/admin/companies/${encodeURIComponent(c.name)}`}>{c.name}</Link>
+                        <button className="mr-ib" title="Rename" aria-label={`Rename ${c.name}`} onClick={() => { setRenaming(c.id); setRenameValue(c.name); }}>
+                          <IconEdit />
+                        </button>
+                      </span>
+                    )}
+                  </td>
+                  <td className="mr-count">{c.record_count}</td>
+                  <td className="mr-muted">{dateStr(c.created_at)}</td>
+                  <td>
+                    <div className="mr-row-actions">
+                      <a className="mr-ib" title="Download CSV" aria-label={`Download ${c.name}`} href={api.rawUrl(`/export.php?company=${encodeURIComponent(c.name)}`)}>
+                        <IconDownload />
+                      </a>
+                      <button className="mr-ib danger" title="Delete company" aria-label={`Delete ${c.name}`} onClick={() => del(c.id, c.name)}>
+                        <IconTrash />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Layout>
   );

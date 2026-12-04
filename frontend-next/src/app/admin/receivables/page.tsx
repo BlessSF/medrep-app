@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Layout from '../../../components/Layout';
 import RequireAuth from '../../../components/RequireAuth';
-import { StatCard } from '../../../components/ui';
+import { IconSearch, IconX, IconChevronRight } from '../../../components/icons';
 import api from '../../../api/client';
 import { money, MONTH_NAMES } from '../../../lib/format';
 
@@ -62,154 +62,124 @@ function ReceivablesPage() {
 
   const companyEntries = Object.entries(filteredByCompany);
 
+  const isRec = type === 'receivable';
+  const grand = data ? Math.abs(data.grand_total) : 0;
+
   return (
     <Layout>
-      <div className="topline"><h1>Receivables &amp; Payables</h1></div>
-
-      <div className="card" style={{ marginBottom: 20 }}>
-        <div className="form-row" style={{ marginBottom: scope !== 'alltime' ? 14 : 0 }}>
-          <div className="segmented" role="group" aria-label="Balance type">
-            <button
-              type="button"
-              className={`segmented-btn ${type === 'receivable' ? 'active receivable' : ''}`}
-              onClick={() => setType('receivable')}
-            >
-              Receivables
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${type === 'payable' ? 'active payable' : ''}`}
-              onClick={() => setType('payable')}
-            >
-              Payables
-            </button>
+      <div className="mr">
+        <div className="mr-head">
+          <div>
+            <h1>Receivables &amp; Payables</h1>
+            <p>Balances by company, per medrep.</p>
           </div>
-          <div className="segmented" role="group" aria-label="Scope">
-            <button
-              type="button"
-              className={`segmented-btn ${scope === 'alltime' ? 'active' : ''}`}
-              onClick={() => setScope('alltime')}
-            >
-              All Time
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${scope === 'filtered' ? 'active' : ''}`}
-              onClick={() => setScope('filtered')}
-            >
-              Selected Period
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${scope === 'date' ? 'active' : ''}`}
-              onClick={() => setScope('date')}
-            >
-              As of Date
-            </button>
+        </div>
+
+        <div className="mr-modes" role="tablist" aria-label="Balance type">
+          <button type="button" role="tab" aria-selected={isRec} className={`mr-mode receivable ${isRec ? 'on' : ''}`} onClick={() => setType('receivable')}>Receivables</button>
+          <button type="button" role="tab" aria-selected={!isRec} className={`mr-mode payable ${!isRec ? 'on' : ''}`} onClick={() => setType('payable')}>Payables</button>
+        </div>
+
+        <div className="mr-scope">
+          <div className="mr-seg" role="group" aria-label="Scope">
+            <button type="button" className={scope === 'alltime' ? 'on' : ''} onClick={() => setScope('alltime')}>All time</button>
+            <button type="button" className={scope === 'filtered' ? 'on' : ''} onClick={() => setScope('filtered')}>Selected period</button>
+            <button type="button" className={scope === 'date' ? 'on' : ''} onClick={() => setScope('date')}>As of date</button>
           </div>
         </div>
 
         {scope === 'filtered' && (
-          <div className="form-row" style={{ paddingTop: 14, borderTop: '1px solid var(--line)' }}>
-            <div className="field">
-              <label>Month</label>
-              <select value={month} disabled={useRange} onChange={(e) => setMonth(Number(e.target.value))}>
-                <option value={0}>All Months</option>
+          <div className="mr-range">
+            <label>Month
+              <select className="mr-sel" value={month} disabled={useRange} onChange={(e) => setMonth(Number(e.target.value))}>
+                <option value={0}>All months</option>
                 {MONTH_NAMES.slice(1).map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
               </select>
-            </div>
-            <div className="field">
-              <label>Year</label>
-              <select value={year} disabled={useRange} onChange={(e) => setYear(Number(e.target.value))}>
-                <option value={0}>All Years</option>
+            </label>
+            <label>Year
+              <select className="mr-sel" value={year} disabled={useRange} onChange={(e) => setYear(Number(e.target.value))}>
+                <option value={0}>All years</option>
                 {Array.from({ length: now.getFullYear() - 2022 + 1 }, (_, i) => 2022 + i).map((y) => (
                   <option key={y} value={y}>{y}</option>
                 ))}
               </select>
-            </div>
-            <div className="field">
-              <label>Or from</label>
-              <input type="date" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} />
-            </div>
-            <div className="field">
-              <label>To (any year)</label>
-              <input type="date" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} />
-            </div>
+            </label>
+            <label>Or from
+              <input className="mr-date" type="date" value={rangeFrom} onChange={(e) => setRangeFrom(e.target.value)} />
+            </label>
+            <label>To (any year)
+              <input className="mr-date" type="date" value={rangeTo} onChange={(e) => setRangeTo(e.target.value)} />
+            </label>
             {useRange && (
-              <div className="field">
-                <label>&nbsp;</label>
-                <button
-                  type="button"
-                  className="btn secondary small"
-                  onClick={() => { setRangeFrom(''); setRangeTo(''); }}
-                >
-                  &times; Clear range
-                </button>
-              </div>
+              <button type="button" className="mr-btn" onClick={() => { setRangeFrom(''); setRangeTo(''); }}>
+                <IconX /> Clear range
+              </button>
             )}
           </div>
         )}
 
         {scope === 'date' && (
-          <div className="form-row" style={{ paddingTop: 14, borderTop: '1px solid var(--line)' }}>
-            <div className="field">
-              <label>As of</label>
-              <input type="date" value={cutoffDate} onChange={(e) => setCutoffDate(e.target.value)} />
-            </div>
+          <div className="mr-range">
+            <label>Balance as of
+              <input className="mr-date" type="date" value={cutoffDate} onChange={(e) => setCutoffDate(e.target.value)} />
+            </label>
           </div>
         )}
-      </div>
 
-      {data && (
-        <>
-          <div className="stat-row">
-            <StatCard
-              label={`Grand total ${type === 'receivable' ? 'receivable' : 'payable'} — ${scopeLabel}`}
-              value={money(Math.abs(data.grand_total))}
-              negative={type === 'receivable'}
-            />
-            <StatCard label="Medreps in this list" value={String(data.total_medreps)} />
-          </div>
-
-          {companyEntries.length > 0 && (
-            <div style={{ marginBottom: 16 }}>
-              <input
-                className="search-input"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by medrep or company…"
-              />
-            </div>
-          )}
-
-          {companyEntries.length === 0 && (
-            <div className="card empty-state">
-              {search ? 'No medreps or companies match your search.' : 'Nothing to show for this filter.'}
-            </div>
-          )}
-
-          {companyEntries.map(([company, group]: [string, any]) => (
-            <div className="card" key={company} style={{ marginBottom: 16 }}>
-              <div className="topline" style={{ marginBottom: 8 }}>
-                <h2>{company} <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>({group.rows.length} medrep{group.rows.length === 1 ? '' : 's'})</span></h2>
-                <strong className="num" style={{ fontFamily: 'var(--mono)' }}>{money(Math.abs(group.subtotal))}</strong>
+        {data && (
+          <>
+            <div className={`mr-total ${type}`}>
+              <div>
+                <p>Total {isRec ? 'receivable' : 'payable'}, {scopeLabel.toLowerCase()}</p>
+                <strong>{money(grand)}</strong>
+                <p style={{ marginTop: 8 }}>
+                  {data.total_medreps} medrep{data.total_medreps === 1 ? '' : 's'} in {Object.keys(data.by_company).length} compan{Object.keys(data.by_company).length === 1 ? 'y' : 'ies'}
+                </p>
               </div>
-              <table>
-                <thead><tr><th>Name</th><th className="num">Balance</th><th>Profile</th></tr></thead>
-                <tbody>
-                  {group.rows.map((r: any) => (
-                    <tr key={r.name}>
-                      <td>{r.name}</td>
-                      <td className="num"><span className={`balance-pill ${type}`}>{money(Math.abs(r.balance))}</span></td>
-                      <td><Link className="btn secondary small" href={`/admin/customers/${encodeURIComponent(r.name)}`}>View</Link></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {companyEntries.length > 0 || search ? (
+                <div className="mr-field">
+                  <IconSearch />
+                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search medrep or company" aria-label="Search medrep or company" />
+                </div>
+              ) : null}
             </div>
-          ))}
-        </>
-      )}
+
+            {companyEntries.length === 0 && (
+              <div className="mr-panel mr-empty">
+                {search ? 'No medreps or companies match your search.' : 'Nothing to show for this filter.'}
+              </div>
+            )}
+
+            {companyEntries.map(([company, group]: [string, any]) => {
+              const share = grand > 0 ? Math.min(100, (Math.abs(group.subtotal) / grand) * 100) : 0;
+              return (
+                <section className={`mr-panel mr-co-block ${type}`} key={company}>
+                  <div className="mr-co-head">
+                    <h2>{company}</h2>
+                    <small>{group.rows.length} medrep{group.rows.length === 1 ? '' : 's'}</small>
+                    <span className="amt">{money(Math.abs(group.subtotal))}</span>
+                  </div>
+                  <div className="mr-share" title={`${share.toFixed(0)}% of the total`}><i style={{ width: `${share}%` }} /></div>
+                  <table className="mr-table">
+                    <thead><tr><th>Medrep</th><th className="r">Balance</th><th className="r" style={{ width: 1 }}><span className="sr-only" style={{ position: 'absolute', left: -9999 }}>Profile</span></th></tr></thead>
+                    <tbody>
+                      {group.rows.map((r: any) => (
+                        <tr key={r.name}>
+                          <td><Link className="mr-name" href={`/admin/customers/${encodeURIComponent(r.name)}`}>{r.name}</Link></td>
+                          <td className={`r mr-amt ${type}`}>{money(Math.abs(r.balance))}</td>
+                          <td className="r">
+                            <Link className="mr-view" href={`/admin/customers/${encodeURIComponent(r.name)}`}>View profile <IconChevronRight size={14} /></Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              );
+            })}
+          </>
+        )}
+      </div>
     </Layout>
   );
 }
