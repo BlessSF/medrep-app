@@ -1360,3 +1360,69 @@ tr:hover .mr-co .mr-ib, .mr-co .mr-ib:focus-visible { opacity:1; }
   .mr-total strong { font-size:34px; }
   .mr-mode { font-size:17px; }
 }
+
+
+/* ================================================================
+   Sidebar v2: grouped, real icons, collapsible
+   ================================================================ */
+.app-shell .sidebar { font-family:'Schibsted Grotesk',var(--sans); width:236px; padding:18px 12px 12px; gap:0; transition:width .2s ease; }
+.app-shell .sidebar-brand { display:flex; align-items:center; gap:12px; padding:2px 6px 18px; min-height:60px; }
+.brand-logo { width:38px; height:38px; border-radius:10px; overflow:hidden; background:rgba(255,255,255,.15); flex-shrink:0; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(0,0,0,.22); }
+.app-shell .brand-text { white-space:nowrap; overflow:hidden; }
+
+.nav-list { display:flex; flex-direction:column; gap:2px; }
+.nav-sep { height:1px; margin:8px 8px; background:rgba(255,255,255,.14); }
+.app-shell .sidebar .nav-link { position:relative; height:40px; padding:0 12px; gap:12px; border-radius:9px; border-left:0 !important; color:rgba(255,255,255,.8); font-size:14px; font-weight:500; white-space:nowrap; }
+.app-shell .sidebar .nav-link:hover { background:rgba(255,255,255,.1) !important; color:#fff; }
+.app-shell .sidebar .nav-link.active { background:#fff !important; color:var(--brand-primary) !important; font-weight:650; box-shadow:0 2px 8px rgba(0,0,0,.16); }
+.app-shell .sidebar .nav-link .nav-icon { width:20px; opacity:1; flex-shrink:0; }
+.app-shell .sidebar .nav-link:focus-visible, .sidebar-toggle:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+
+.sidebar-toggle { position:absolute; top:30px; right:-12px; z-index:3; width:24px; height:24px; display:grid; place-items:center; border-radius:50%; border:1px solid rgba(0,0,0,.1);
+  background:#fff; color:#4d443b; cursor:pointer; padding:0; box-shadow:0 1px 4px rgba(0,0,0,.2); transition:transform .2s ease, color .15s; }
+.sidebar-toggle:hover { color:var(--brand-primary); }
+.sidebar-toggle svg { transition:transform .2s ease; }
+
+@media (min-width:861px) {
+  .app-shell.collapsed .sidebar { width:72px; padding-left:10px; padding-right:10px; }
+  .app-shell.collapsed .sidebar-toggle svg { transform:rotate(180deg); }
+  .app-shell.collapsed .brand-text, .app-shell.collapsed .nav-label, .app-shell.collapsed .user-text { display:none; }
+  .app-shell.collapsed .sidebar-brand { justify-content:center; padding-left:0; padding-right:0; }
+  .app-shell.collapsed .sidebar .nav-link { justify-content:center; padding:0; }
+  .app-shell.collapsed .nav-sep { margin:8px 10px; }
+  .app-shell.collapsed .sidebar-user.bottom { flex-direction:column; gap:6px; padding-left:0; padding-right:0; }
+  .app-shell.collapsed .logout-icon-btn { margin-left:0; }
+  .app-shell.collapsed .sidebar .nav-link:hover::after { content:attr(data-label); position:absolute; left:calc(100% + 14px); top:50%; transform:translateY(-50%); padding:6px 10px; border-radius:7px;
+    background:#241c15; color:#fff; font-size:13px; font-weight:600; white-space:nowrap; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,.25); z-index:20; }
+}
+@media (max-width:860px) { .sidebar-toggle { display:none; } }
+@media (prefers-reduced-motion:reduce) { .app-shell .sidebar, .sidebar-toggle svg { transition:none; } }
+
+/* ================================================================
+   Customers + Users additions (.mr)
+   ================================================================ */
+.mr-seg button em { font-style:normal; font-size:12px; margin-left:7px; color:#a79b8d; }
+.mr-seg button.on em { color:var(--a); }
+.mr-chip { display:inline-flex; align-items:center; gap:6px; padding:6px 6px 6px 12px; border-radius:99px; background:var(--a-soft); border:1px solid var(--a-line); color:var(--a); font-size:13px; font-weight:650; }
+.mr-chip a { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; color:var(--a); }
+.mr-chip a:hover { background:var(--a); color:#fff; }
+
+.mr-person a.n { font-weight:650; font-size:14.5px; color:var(--ink); text-decoration:none; }
+.mr-person a.n:hover { color:var(--a); text-decoration:underline; }
+.mr-person small { display:block; margin-top:1px; font-size:12.5px; }
+.mr-person small a { color:var(--mute); text-decoration:none; }
+.mr-person small a:hover { color:var(--a); text-decoration:underline; }
+tr.is-blocked .mr-person a.n { color:var(--mute); }
+.mr-sub { display:block; margin-top:1px; font-size:12px; color:var(--mute); }
+.mr-status { display:inline-flex; align-items:center; gap:7px; font-size:13.5px; font-weight:600; color:var(--pos); }
+.mr-status i { width:7px; height:7px; border-radius:50%; background:currentColor; }
+.mr-status.blocked { color:var(--neg); }
+.mr-ib.warn:hover { background:#fbf1dc; color:var(--warn); border-color:#ecd5a3; }
+
+.mr-form { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; padding:16px 18px; margin-bottom:14px; }
+.mr-form label { display:flex; flex-direction:column; gap:4px; font-size:12.5px; font-weight:600; color:var(--mute); flex:1 1 160px; min-width:150px; }
+.mr-in { height:40px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:#fff; font:inherit; font-size:14px; color:var(--ink); width:100%; }
+.mr-in:focus { outline:2px solid var(--a); outline-offset:-1px; border-color:var(--a); }
+.mr-tag { display:inline-block; padding:2px 10px; border-radius:99px; font-size:12.5px; font-weight:650; text-transform:capitalize; background:var(--faint); color:#5b5249; }
+.mr-tag.admin { background:var(--a-soft); color:var(--a); }
+.mr-rename input[type="password"] { width:180px; }

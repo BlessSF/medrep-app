@@ -5,6 +5,7 @@ import Layout from '../../../components/Layout';
 import RequireAuth from '../../../components/RequireAuth';
 import { Banner } from '../../../components/ui';
 import api, { ApiError } from '../../../api/client';
+import { IconKey, IconTrash, IconTick, IconX, IconPlus } from '../../../components/icons';
 
 function UsersPage() {
   const [users, setUsers] = useState<any[]>([]);
@@ -57,59 +58,67 @@ function UsersPage() {
 
   return (
     <Layout>
-      <div className="topline"><h1>Users</h1></div>
-      <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
+      <div className="mr">
+        <div className="mr-head">
+          <div>
+            <h1>Users</h1>
+            <p>{users.length} account{users.length === 1 ? '' : 's'} can sign in to this branch.</p>
+          </div>
+        </div>
+        <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
 
-      <div className="card" style={{ marginBottom: 20 }}>
-        <h2>Add user</h2>
-        <form onSubmit={addUser} className="form-row">
-          <div className="field">
-            <label>Username</label>
-            <input value={newUser.new_username} onChange={(e) => setNewUser((f) => ({ ...f, new_username: e.target.value }))} required />
-          </div>
-          <div className="field">
-            <label>Password</label>
-            <input type="password" value={newUser.new_password} onChange={(e) => setNewUser((f) => ({ ...f, new_password: e.target.value }))} required />
-          </div>
-          <div className="field">
-            <label>Role</label>
-            <select value={newUser.new_role} onChange={(e) => setNewUser((f) => ({ ...f, new_role: e.target.value }))}>
+        <form onSubmit={addUser} className="mr-panel mr-form">
+          <label>Username
+            <input className="mr-in" value={newUser.new_username} onChange={(e) => setNewUser((f) => ({ ...f, new_username: e.target.value }))} required />
+          </label>
+          <label>Password
+            <input className="mr-in" type="password" value={newUser.new_password} onChange={(e) => setNewUser((f) => ({ ...f, new_password: e.target.value }))} required />
+          </label>
+          <label>Role
+            <select className="mr-in" value={newUser.new_role} onChange={(e) => setNewUser((f) => ({ ...f, new_role: e.target.value }))}>
               <option value="cashier">Cashier</option>
               <option value="admin">Admin</option>
             </select>
-          </div>
-          <div className="field" style={{ flex: '0 0 auto', minWidth: 0 }}>
-            <label>&nbsp;</label>
-            <button className="btn" type="submit">Add user</button>
-          </div>
+          </label>
+          <button className="mr-btn solid" type="submit"><IconPlus /> Add user</button>
         </form>
-      </div>
 
-      <div className="card">
-        <table>
-          <thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.username}>
-                <td>{u.username}{u.username === currentUsername && <span className="muted"> (you)</span>}</td>
-                <td><span className="badge active">{u.role}</span></td>
-                <td style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  {pwUser === u.username ? (
-                    <>
-                      <input type="password" placeholder="New password" value={pwValue} onChange={(e) => setPwValue(e.target.value)} style={{ width: 140 }} />
-                      <button className="btn small" onClick={() => changePassword(u.username)}>Save</button>
-                    </>
-                  ) : (
-                    <button className="btn secondary small" onClick={() => setPwUser(u.username)}>Change password</button>
-                  )}
-                  {u.username !== currentUsername && (
-                    <button className="btn danger small" onClick={() => deleteUser(u.username)}>Delete</button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="mr-panel mr-wrap">
+          <table className="mr-table">
+            <thead><tr><th>Username</th><th>Role</th><th className="r">Actions</th></tr></thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.username}>
+                  <td>
+                    <b style={{ fontWeight: 650, textTransform: 'capitalize' }}>{u.username}</b>
+                    {u.username === currentUsername && <span className="mr-muted"> (you)</span>}
+                  </td>
+                  <td><span className={`mr-tag ${u.role}`}>{u.role}</span></td>
+                  <td>
+                    <div className="mr-row-actions">
+                      {pwUser === u.username ? (
+                        <form className="mr-rename" onSubmit={(e) => { e.preventDefault(); changePassword(u.username); }}>
+                          <input type="password" placeholder="New password" aria-label="New password" value={pwValue} onChange={(e) => setPwValue(e.target.value)} autoFocus required />
+                          <button type="submit" className="mr-ib ok" title="Save password" aria-label="Save password"><IconTick /></button>
+                          <button type="button" className="mr-ib" title="Cancel" aria-label="Cancel" onClick={() => { setPwUser(null); setPwValue(''); }}><IconX /></button>
+                        </form>
+                      ) : (
+                        <button className="mr-ib" title="Change password" aria-label={`Change password for ${u.username}`} onClick={() => { setPwUser(u.username); setPwValue(''); }}>
+                          <IconKey />
+                        </button>
+                      )}
+                      {u.username !== currentUsername && pwUser !== u.username && (
+                        <button className="mr-ib danger" title="Delete user" aria-label={`Delete ${u.username}`} onClick={() => deleteUser(u.username)}>
+                          <IconTrash />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Layout>
   );

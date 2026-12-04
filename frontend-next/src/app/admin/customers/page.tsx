@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, Suspense, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, Suspense, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Layout from '../../../components/Layout';
@@ -8,7 +8,7 @@ import RequireAuth from '../../../components/RequireAuth';
 import { Banner, Modal } from '../../../components/ui';
 import api, { ApiError } from '../../../api/client';
 import { money, dateStr } from '../../../lib/format';
-import { IconEdit, IconBan, IconCheck, IconTrash, IconDownload } from '../../../components/icons';
+import { IconEdit, IconBan, IconCheck, IconTrash, IconDownload, IconEye, IconPlus, IconSearch, IconX } from '../../../components/icons';
 
 interface Medrep {
   name: string;
@@ -26,6 +26,7 @@ function CustomersPage() {
   const [medreps, setMedreps] = useState<Medrep[]>([]);
   const [companies, setCompanies] = useState<string[]>([]);
   const [q, setQ] = useState('');
+  const [view, setView] = useState<'all' | 'receivable' | 'payable' | 'blocked'>('all');
   const [msg, setMsg] = useState<{ text: string; kind: 'success' | 'error' } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [editTarget, setEditTarget] = useState<Medrep | null>(null);
@@ -102,81 +103,114 @@ function CustomersPage() {
 
   useEffect(() => { load(); }, [companyFilter]);
 
+  const counts = useMemo(() => ({
+    all: medreps.length,
+    receivable: medreps.filter((m) => m.balance >= 0).length,
+    payable: medreps.filter((m) => m.balance < 0).length,
+    blocked: medreps.filter((m) => m.blocked).length,
+  }), [medreps]);
+
+  const shown = medreps.filter((m) =>
+    view === 'all' ? true : view === 'blocked' ? m.blocked : view === 'payable' ? m.balance < 0 : m.balance >= 0
+  );
+
   return (
     <Layout>
-      <div className="topline">
-        <h1>Customers</h1>
-        <button className="btn" onClick={() => setShowAdd(true)}>+ Add medrep</button>
-      </div>
-      <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
-
-      <div className="card">
-        {companyFilter && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <span className="badge active">Filtering by company: {companyFilter}</span>
-            <Link href="/admin/customers" className="btn secondary small">Clear filter</Link>
+      <div className="mr">
+        <div className="mr-head">
+          <div>
+            <h1>Customers</h1>
+            <p>{medreps.length} medrep{medreps.length === 1 ? '' : 's'} on file.</p>
           </div>
-        )}
-        <input
-          className="search-input"
-          placeholder="Search name or company…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && load()}
-          style={{ marginBottom: 12 }}
-        />
-        <table className="col-divided">
-          <thead>
-            <tr>
-              <th>Name</th><th>Company</th><th className="num">Deposit</th><th className="num">Payable</th>
-              <th className="num">Balance</th><th>Type</th><th className="nowrap-cell">Submitted</th><th>Status</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {medreps.length === 0 && <tr><td colSpan={9} className="empty-state">No medreps found.</td></tr>}
-            {medreps.map((m) => {
-              const isPayable = m.balance < 0;
-              return (
-              <tr key={m.name}>
-                <td><Link href={`/admin/customers/${encodeURIComponent(m.name)}`}>{m.name}</Link></td>
-                <td><Link href={`/admin/companies/${encodeURIComponent(m.company)}`}>{m.company}</Link></td>
-                <td className="num">{money(m.total_deposit)}</td>
-                <td className="num">{money(m.total_payable)}</td>
-                <td className="num">
-                  <span className={`balance-pill ${isPayable ? 'receivable' : 'payable'}`}>
-                    {money(Math.abs(m.balance))}
-                  </span>
-                </td>
-                <td><span className={`badge ${isPayable ? 'blocked' : 'active'}`}>{isPayable ? 'Payable' : 'Receivable'}</span></td>
-                <td className="muted nowrap-cell">{m.last_activity ? dateStr(m.last_activity) : '—'}</td>
-                <td><span className={`badge ${m.blocked ? 'blocked' : 'active'}`}>{m.blocked ? 'Blocked' : 'Active'}</span></td>
-                <td className="actions-cell">
-                  <div className="action-group">
-                    <a
-                      className="icon-btn"
-                      title="Download transactions (CSV)"
-                      href={api.rawUrl(`/export.php?medrep=${encodeURIComponent(m.name)}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <IconDownload />
-                    </a>
-                    <button className="icon-btn" title="Edit" onClick={() => openEdit(m)}><IconEdit /></button>
-                    <button
-                      className={`icon-btn ${m.blocked ? '' : 'warn'}`}
-                      title={m.blocked ? 'Unblock' : 'Block'}
-                      onClick={() => toggleBlock(m)}
-                    >
-                      {m.blocked ? <IconCheck /> : <IconBan />}
-                    </button>
-                    <button className="icon-btn danger" title="Delete" onClick={() => deleteCustomer(m)}><IconTrash /></button>
-                  </div>
-                </td>
+          <div className="mr-head-actions">
+            <button className="mr-btn solid" onClick={() => setShowAdd(true)}><IconPlus /> Add medrep</button>
+          </div>
+        </div>
+        <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
+
+        <div className="mr-bar">
+          <div className="mr-field search" style={{ margin: 0, flex: '0 1 320px' }}>
+            <IconSearch />
+            <input
+              placeholder="Search name or company"
+              aria-label="Search name or company"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && load()}
+            />
+          </div>
+          <div className="mr-seg" role="group" aria-label="Filter">
+            <button type="button" className={view === 'all' ? 'on' : ''} onClick={() => setView('all')}>All<em>{counts.all}</em></button>
+            <button type="button" className={view === 'receivable' ? 'on' : ''} onClick={() => setView('receivable')}>Receivable<em>{counts.receivable}</em></button>
+            <button type="button" className={view === 'payable' ? 'on' : ''} onClick={() => setView('payable')}>Payable<em>{counts.payable}</em></button>
+            <button type="button" className={view === 'blocked' ? 'on' : ''} onClick={() => setView('blocked')}>Blocked<em>{counts.blocked}</em></button>
+          </div>
+          {companyFilter && (
+            <span className="mr-chip">
+              {companyFilter}
+              <Link href="/admin/customers" aria-label="Clear company filter" title="Clear company filter"><IconX size={13} /></Link>
+            </span>
+          )}
+        </div>
+
+        <div className="mr-panel mr-wrap">
+          <table className="mr-table">
+            <thead>
+              <tr>
+                <th>Medrep</th><th className="r">Deposit</th><th className="r">Payable</th>
+                <th className="r">Balance</th><th>Last activity</th><th>Status</th><th className="r">Actions</th>
               </tr>
-              );
-            })}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {shown.length === 0 && <tr><td colSpan={7} className="mr-empty">No medreps found.</td></tr>}
+              {shown.map((m) => {
+                const isPayable = m.balance < 0;
+                const profile = `/admin/customers/${encodeURIComponent(m.name)}`;
+                return (
+                  <tr key={m.name} className={m.blocked ? 'is-blocked' : ''}>
+                    <td className="mr-person">
+                      <Link className="n" href={profile}>{m.name}</Link>
+                      <small><Link href={`/admin/companies/${encodeURIComponent(m.company)}`}>{m.company}</Link></small>
+                    </td>
+                    <td className="r">{money(m.total_deposit)}</td>
+                    <td className="r">{money(m.total_payable)}</td>
+                    <td className="r">
+                      <span className={`mr-amt ${isPayable ? 'receivable' : 'payable'}`}>{money(Math.abs(m.balance))}</span>
+                      <small className="mr-sub">{isPayable ? 'Payable' : 'Receivable'}</small>
+                    </td>
+                    <td className="mr-date-cell">{m.last_activity ? dateStr(m.last_activity) : '—'}</td>
+                    <td><span className={`mr-status ${m.blocked ? 'blocked' : ''}`}><i />{m.blocked ? 'Blocked' : 'Active'}</span></td>
+                    <td>
+                      <div className="mr-row-actions">
+                        <Link className="mr-ib" title="View profile" aria-label={`View profile of ${m.name}`} href={profile}><IconEye /></Link>
+                        <a
+                          className="mr-ib"
+                          title="Download transactions (CSV)"
+                          aria-label={`Download transactions of ${m.name}`}
+                          href={api.rawUrl(`/export.php?medrep=${encodeURIComponent(m.name)}`)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <IconDownload />
+                        </a>
+                        <button className="mr-ib" title="Edit" aria-label={`Edit ${m.name}`} onClick={() => openEdit(m)}><IconEdit /></button>
+                        <button
+                          className={`mr-ib ${m.blocked ? 'ok' : 'warn'}`}
+                          title={m.blocked ? 'Unblock' : 'Block'}
+                          aria-label={`${m.blocked ? 'Unblock' : 'Block'} ${m.name}`}
+                          onClick={() => toggleBlock(m)}
+                        >
+                          {m.blocked ? <IconCheck /> : <IconBan />}
+                        </button>
+                        <button className="mr-ib danger" title="Delete" aria-label={`Delete ${m.name}`} onClick={() => deleteCustomer(m)}><IconTrash /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {showAdd && (

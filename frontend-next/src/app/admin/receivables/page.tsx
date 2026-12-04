@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import Layout from '../../../components/Layout';
 import RequireAuth from '../../../components/RequireAuth';
-import { IconSearch, IconX, IconChevronRight } from '../../../components/icons';
+import { IconSearch, IconX, IconEye } from '../../../components/icons';
 import api from '../../../api/client';
 import { money, MONTH_NAMES } from '../../../lib/format';
 
@@ -161,14 +161,16 @@ function ReceivablesPage() {
                   </div>
                   <div className="mr-share" title={`${share.toFixed(0)}% of the total`}><i style={{ width: `${share}%` }} /></div>
                   <table className="mr-table">
-                    <thead><tr><th>Medrep</th><th className="r">Balance</th><th className="r" style={{ width: 1 }}><span className="sr-only" style={{ position: 'absolute', left: -9999 }}>Profile</span></th></tr></thead>
+                    <thead><tr><th>Medrep</th><th className="r">Balance</th><th className="r" style={{ width: 1 }}><span style={{ position: 'absolute', left: -9999 }}>Profile</span></th></tr></thead>
                     <tbody>
                       {group.rows.map((r: any) => (
                         <tr key={r.name}>
                           <td><Link className="mr-name" href={`/admin/customers/${encodeURIComponent(r.name)}`}>{r.name}</Link></td>
                           <td className={`r mr-amt ${type}`}>{money(Math.abs(r.balance))}</td>
                           <td className="r">
-                            <Link className="mr-view" href={`/admin/customers/${encodeURIComponent(r.name)}`}>View profile <IconChevronRight size={14} /></Link>
+                            <Link className="mr-ib" title="View profile" aria-label={`View profile of ${r.name}`} href={`/admin/customers/${encodeURIComponent(r.name)}`}>
+                              <IconEye />
+                            </Link>
                           </td>
                         </tr>
                       ))}

@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, Fragment, type ReactNode } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { IconUser, IconLogout } from './icons';
+import {
+  IconUser, IconLogout, IconDashboard, IconUsers, IconBan, IconBuilding, IconCalendar,
+  IconChart, IconReceipt, IconBanknote, IconTicket, IconClipboard, IconStore, IconChevronLeft,
+} from './icons';
 import type { BranchSettings } from '../app/admin/branches/page';
 
 function loadBranchSettings(): Record<string, BranchSettings> {
@@ -30,24 +33,25 @@ function getThemeImage(branch: string | null, settings: Record<string, BranchSet
   return settings[branch.toUpperCase()]?.image ?? '';
 }
 
+// `group` decides where the thin dividers go in the sidebar.
 const ADMIN_LINKS = [
-  { to: '/admin',            label: 'Dashboard',     icon: '◧' },
-  { to: '/admin/customers',  label: 'Customers',     icon: '☰' },
-  { to: '/admin/block',      label: 'Block Medrep',  icon: '⊘' },
-  { to: '/admin/companies',  label: 'Companies',     icon: '▤' },
-  { to: '/admin/daily',      label: 'Daily Sales',   icon: '▦' },
-  { to: '/admin/monthly',    label: 'Sales Reports', icon: '▲' },
-  { to: '/admin/receivables',label: 'Receivables',   icon: '◆' },
-  { to: '/admin/cashout',    label: 'Cashout Report',icon: '¥' },
-  { to: '/admin/vouchers',   label: 'Vouchers',      icon: '◈' },
-  { to: '/admin/users',      label: 'Users',         icon: <IconUser /> },
-  { to: '/admin/tracking',   label: 'Audit Log',     icon: '◎' },
-  { to: '/admin/branches',   label: 'Branches',      icon: '⌂' },
+  { group: 0, to: '/admin',             label: 'Dashboard',      icon: <IconDashboard size={19} /> },
+  { group: 1, to: '/admin/customers',   label: 'Customers',      icon: <IconUsers size={19} /> },
+  { group: 1, to: '/admin/block',       label: 'Block Medrep',   icon: <IconBan size={19} /> },
+  { group: 1, to: '/admin/companies',   label: 'Companies',      icon: <IconBuilding size={19} /> },
+  { group: 2, to: '/admin/daily',       label: 'Daily Sales',    icon: <IconCalendar size={19} /> },
+  { group: 2, to: '/admin/monthly',     label: 'Sales Reports',  icon: <IconChart size={19} /> },
+  { group: 2, to: '/admin/receivables', label: 'Receivables',    icon: <IconReceipt size={19} /> },
+  { group: 2, to: '/admin/cashout',     label: 'Cashout Report', icon: <IconBanknote size={19} /> },
+  { group: 2, to: '/admin/vouchers',    label: 'Vouchers',       icon: <IconTicket size={19} /> },
+  { group: 3, to: '/admin/users',       label: 'Users',          icon: <IconUser size={19} /> },
+  { group: 3, to: '/admin/tracking',    label: 'Audit Log',      icon: <IconClipboard size={19} /> },
+  { group: 3, to: '/admin/branches',    label: 'Branches',       icon: <IconStore size={19} /> },
 ];
 
 const CASHIER_LINKS = [
-  { to: '/staff',          label: 'Daily Transaction', icon: '◧' },
-  { to: '/staff/vouchers', label: 'Vouchers',          icon: '◈' },
+  { group: 0, to: '/staff',          label: 'Daily Transaction', icon: <IconDashboard size={19} /> },
+  { group: 0, to: '/staff/vouchers', label: 'Vouchers',          icon: <IconTicket size={19} /> },
 ];
 
 export default function Layout({ children, sidebarStatus }: { children: ReactNode; sidebarStatus?: ReactNode }) {
@@ -56,6 +60,7 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
   const pathname = usePathname();
   const links = role === 'admin' ? ADMIN_LINKS : CASHIER_LINKS;
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [branchSettings, setBranchSettings] = useState<Record<string, BranchSettings>>({});
 
   // Load settings and re-apply whenever they change (e.g. after saving from branches page)
@@ -65,6 +70,19 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
     window.addEventListener('branch_settings_changed', handler);
     return () => window.removeEventListener('branch_settings_changed', handler);
   }, []);
+
+  // Remember whether the sidebar was collapsed
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem('sidebar_collapsed') === '1'); } catch { /* ignore */ }
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((v) => {
+      const next = !v;
+      try { localStorage.setItem('sidebar_collapsed', next ? '1' : '0'); } catch { /* ignore */ }
+      return next;
+    });
+  }
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
@@ -76,18 +94,15 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
   const color = getThemeColor(branch, branchSettings);
   const image = getThemeImage(branch, branchSettings);
 
-  // Darken color slightly for hover/dark areas
-  const colorDark = color + 'cc';
-
   return (
     <div
-      className="app-shell"
+      className={'app-shell' + (collapsed ? ' collapsed' : '')}
       style={{
-        ['--sidebar-bg' as any]: color + '22',        // very light tint for bg
+        ['--sidebar-bg' as any]: color + '22',
         ['--sidebar-bg-dark' as any]: color,
         ['--sidebar-accent' as any]: color,
         ['--brand-primary' as any]: color,
-        ['--sidebar-solid' as any]: color + 'ee',     // solid sidebar background (styled in globals.css)
+        ['--sidebar-solid' as any]: color + 'ee',
       }}
     >
       <div className="mobile-topbar" style={{ background: color }}>
@@ -111,14 +126,19 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
 
       {mobileOpen && <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} />}
 
-      <nav className={'sidebar' + (mobileOpen ? ' open' : '')}>
+      <nav className={'sidebar' + (mobileOpen ? ' open' : '')} aria-label="Main">
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={toggleCollapsed}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          <IconChevronLeft size={14} />
+        </button>
+
         <div className="sidebar-brand">
-          <div style={{
-            width: 38, height: 38, borderRadius: 10, overflow: 'hidden',
-            background: 'rgba(255,255,255,0.15)', flexShrink: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-          }}>
+          <div className="brand-logo">
             {image
               ? <img src={image} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : <span style={{ color: '#fff', fontWeight: 800, fontSize: 18 }}>{(branch || 'M').charAt(0)}</span>
@@ -130,14 +150,26 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
           </span>
         </div>
 
-        {links.map((l) => {
-          const isActive = l.to === '/admin' || l.to === '/staff' ? pathname === l.to : pathname.startsWith(l.to);
-          return (
-            <Link key={l.to} href={l.to} className={'nav-link' + (isActive ? ' active' : '')}>
-              <span className="nav-icon">{l.icon}</span> {l.label}
-            </Link>
-          );
-        })}
+        <div className="nav-list">
+          {links.map((l, i) => {
+            const isActive = l.to === '/admin' || l.to === '/staff' ? pathname === l.to : pathname.startsWith(l.to);
+            const newGroup = i > 0 && links[i - 1].group !== l.group;
+            return (
+              <Fragment key={l.to}>
+                {newGroup && <div className="nav-sep" />}
+                <Link
+                  href={l.to}
+                  className={'nav-link' + (isActive ? ' active' : '')}
+                  data-label={l.label}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  <span className="nav-icon">{l.icon}</span>
+                  <span className="nav-label">{l.label}</span>
+                </Link>
+              </Fragment>
+            );
+          })}
+        </div>
 
         <div className="sidebar-user bottom">
           <span className="user-avatar" aria-hidden="true">
@@ -147,7 +179,7 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
             <strong>{username}{sidebarStatus}</strong>
             <span className="user-role-badge">{role}</span>
           </span>
-          <button className="logout-icon-btn" onClick={handleLogout} title="Log out">
+          <button className="logout-icon-btn" onClick={handleLogout} title="Log out" aria-label="Log out">
             <IconLogout />
           </button>
         </div>
