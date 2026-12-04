@@ -1440,3 +1440,9 @@ tr.is-blocked .mr-person a.n { color:var(--mute); }
   .app-shell.collapsed .sidebar-collapse svg { transform:rotate(180deg); }
 }
 @media (max-width:860px) { .sidebar-collapse { display:none; } .sidebar-collapse + .sidebar-user.bottom { margin-top:auto; } }
+
+/* Sales reports additions */
+.mr-zero { color:#b9ada0; }
+.mr-neg { color:var(--neg); }
+.mr-table tfoot td { padding:13px 18px; font-weight:700; background:var(--faint); border-top:1px solid var(--line); }
+.mr-table tfoot tr:hover { background:transparent; }
