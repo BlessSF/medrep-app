@@ -271,3 +271,12 @@ export function IconChevronLeft({ size = 15 }: IconProps) {
     </svg>
   );
 }
+
+
+export function IconChevronsLeft({ size = 15 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...base}>
+      <path d="M11 6l-6 6 6 6M19 6l-6 6 6 6" />
+    </svg>
+  );
+}

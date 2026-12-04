@@ -6,7 +6,7 @@ import { useEffect, useState, Fragment, type ReactNode } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
   IconUser, IconLogout, IconDashboard, IconUsers, IconBan, IconBuilding, IconCalendar,
-  IconChart, IconReceipt, IconBanknote, IconTicket, IconClipboard, IconStore, IconChevronLeft,
+  IconChart, IconReceipt, IconBanknote, IconTicket, IconClipboard, IconStore, IconChevronLeft, IconChevronsLeft,
 } from './icons';
 import type { BranchSettings } from '../app/admin/branches/page';
 
@@ -170,6 +170,17 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
             );
           })}
         </div>
+
+        <button
+          type="button"
+          className="sidebar-collapse"
+          onClick={toggleCollapsed}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          <IconChevronsLeft size={16} />
+          <span className="nav-label">Collapse sidebar</span>
+        </button>
 
         <div className="sidebar-user bottom">
           <span className="user-avatar" aria-hidden="true">

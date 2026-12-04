@@ -1426,3 +1426,17 @@ tr.is-blocked .mr-person a.n { color:var(--mute); }
 .mr-tag { display:inline-block; padding:2px 10px; border-radius:99px; font-size:12.5px; font-weight:650; text-transform:capitalize; background:var(--faint); color:#5b5249; }
 .mr-tag.admin { background:var(--a-soft); color:var(--a); }
 .mr-rename input[type="password"] { width:180px; }
+
+
+/* Bottom "Collapse sidebar" button */
+.sidebar-collapse { margin-top:auto; display:flex; align-items:center; justify-content:center; gap:10px; width:100%; height:38px; padding:0 12px; border-radius:9px;
+  border:1px solid rgba(255,255,255,.2); background:rgba(255,255,255,.1); color:#fff; font:inherit; font-size:13.5px; font-weight:650; cursor:pointer; white-space:nowrap; transition:background .15s; }
+.sidebar-collapse:hover { background:rgba(255,255,255,.18); }
+.sidebar-collapse:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.sidebar-collapse svg { flex-shrink:0; transition:transform .2s ease; }
+.sidebar-collapse + .sidebar-user.bottom { margin-top:10px; }
+@media (min-width:861px) {
+  .app-shell.collapsed .sidebar-collapse { padding:0; }
+  .app-shell.collapsed .sidebar-collapse svg { transform:rotate(180deg); }
+}
+@media (max-width:860px) { .sidebar-collapse { display:none; } .sidebar-collapse + .sidebar-user.bottom { margin-top:auto; } }
