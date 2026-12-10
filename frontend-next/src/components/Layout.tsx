@@ -9,6 +9,8 @@ import {
   IconChart, IconReceipt, IconBanknote, IconTicket, IconClipboard, IconStore, IconChevronLeft, IconChevronsLeft,
 } from './icons';
 import type { BranchSettings } from '../app/admin/branches/page';
+import { IconSettings } from './SettingsIcon';
+import BackupReminder from './BackupReminder';
 
 function loadBranchSettings(): Record<string, BranchSettings> {
   try { return JSON.parse(localStorage.getItem('branch_settings') || '{}'); } catch { return {}; }
@@ -47,6 +49,7 @@ const ADMIN_LINKS = [
   { group: 3, to: '/admin/users',       label: 'Users',          icon: <IconUser size={19} /> },
   { group: 3, to: '/admin/tracking',    label: 'Audit Log',      icon: <IconClipboard size={19} /> },
   { group: 3, to: '/admin/branches',    label: 'Branches',       icon: <IconStore size={19} /> },
+  { group: 3, to: '/admin/settings',    label: 'Settings',       icon: <IconSettings size={19} /> },
 ];
 
 const CASHIER_LINKS = [
@@ -195,7 +198,10 @@ export default function Layout({ children, sidebarStatus }: { children: ReactNod
           </button>
         </div>
       </nav>
-      <main className="main">{children}</main>
+      <main className="main">
+        <BackupReminder />
+        {children}
+      </main>
     </div>
   );
 }
