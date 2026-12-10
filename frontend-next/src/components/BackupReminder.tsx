@@ -70,17 +70,6 @@ export default function BackupReminder() {
 
   return (
     <div className="bk-remind" role="status">
-      <style>{`
-        .bk-remind { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 18px; padding:10px 14px;
-          background:#fcf3dc; border:1px solid #efd9a0; border-radius:10px; color:#6b4a07; font-size:13.5px; }
-        .bk-remind svg { flex:none; }
-        .bk-remind span { flex:1; min-width:200px; font-weight:550; }
-        .bk-remind a, .bk-remind button { font:inherit; font-size:13px; font-weight:650; border-radius:8px; padding:6px 12px; cursor:pointer; text-decoration:none; }
-        .bk-remind a { background:#6b4a07; color:#fff; border:1px solid #6b4a07; }
-        .bk-remind a:hover { filter:brightness(1.15); }
-        .bk-remind button { background:transparent; color:#6b4a07; border:1px solid #d9bf80; }
-        .bk-remind button:hover { background:#f6e6b8; }
-      `}</style>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
       </svg>
