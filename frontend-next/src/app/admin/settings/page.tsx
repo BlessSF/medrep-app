@@ -31,8 +31,8 @@ const INTERVALS = [
 ];
 
 const FORMATS: { id: Format; name: string; blurb: string; ext: string }[] = [
-  { id: 'postgres', name: 'Supabase / PostgreSQL', blurb: 'Paste into the Supabase SQL editor, or run it with psql.', ext: 'supabase' },
-  { id: 'mysql', name: 'MySQL / MariaDB', blurb: 'Import with phpMyAdmin on Hostinger or XAMPP, or the mysql command.', ext: 'mysql' },
+  { id: 'postgres', name: 'Supabase', blurb: 'For the Supabase SQL editor, or psql. Written in PostgreSQL.', ext: 'supabase' },
+  { id: 'mysql', name: 'MySQL', blurb: 'For phpMyAdmin on Hostinger or XAMPP, or the mysql command.', ext: 'mysql' },
 ];
 
 const formatName = (f: string) => (f === 'postgres' ? 'Supabase' : 'MySQL');
@@ -62,6 +62,7 @@ function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; kind: 'success' | 'error' } | null>(null);
   const [savingInterval, setSavingInterval] = useState(false);
+  const [showTables, setShowTables] = useState(false);
 
   const flash = (text: string, kind: 'success' | 'error' = 'success') => {
     setMsg({ text, kind });
@@ -166,81 +167,93 @@ function SettingsPage() {
 
         <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
 
-        <section className="st-section" aria-labelledby="st-backup-h">
-          <div className="st-section-head">
-            <h2 id="st-backup-h">Database backup</h2>
-            <p>A full copy of every table for all branches: customers, transactions, vouchers, users and the audit log.</p>
+        <h2 className="st-h2" id="st-backup-h">Database backup</h2>
+
+        {loadError && (
+          <div className="st-panel st-error">
+            <p>{loadError}</p>
+            <button className="st-btn" onClick={load}>Try again</button>
           </div>
+        )}
+        {!loadError && !status && <div className="st-panel st-muted st-pad">Loading…</div>}
 
-          {loadError && (
-            <div className="st-card st-error">
-              <p>{loadError}</p>
-              <button className="st-btn" onClick={load}>Try again</button>
-            </div>
-          )}
-          {!loadError && !status && <div className="st-card st-muted">Loading…</div>}
-
-          {status && (
-            <>
-              {/* ---------- when was the last one ---------- */}
-              <div className={'st-status ' + tone}>
-                <span className="st-status-ico" aria-hidden="true">
-                  {tone === 'warn' ? <AlertIcon /> : tone === 'off' ? <BellOffIcon /> : <ShieldCheckIcon />}
-                </span>
-                <div className="st-status-text">
-                  <b>{title}</b>
-                  <span>{sub}</span>
-                </div>
-                <label className="st-interval">
-                  <span><BellIcon /> Remind me</span>
-                  <select value={status.interval_days} disabled={savingInterval} onChange={(e) => changeInterval(Number(e.target.value))}>
-                    {INTERVALS.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
-                  </select>
-                </label>
+        {status && (
+          <section className="st-panel" aria-labelledby="st-backup-h">
+            {/* ---------- status ---------- */}
+            <div className={'st-status ' + tone}>
+              <span className="st-status-ico" aria-hidden="true">
+                {tone === 'warn' ? <AlertIcon /> : tone === 'off' ? <BellOffIcon /> : <ShieldCheckIcon />}
+              </span>
+              <div>
+                <b>{title}</b>
+                <span>{sub}</span>
               </div>
+            </div>
 
-              <div className="st-grid">
-                {/* ---------- download ---------- */}
-                <div className="st-card">
-                  <h3>Download a copy</h3>
-                  <div className="st-formats" role="radiogroup" aria-label="Backup format">
-                    {FORMATS.map((f) => (
-                      <button key={f.id} type="button" role="radio" aria-checked={format === f.id}
-                        className={'st-fmt' + (format === f.id ? ' on' : '')} onClick={() => setFormat(f.id)}>
-                        <span className="st-fmt-ico"><DatabaseIcon /></span>
-                        <span className="st-fmt-text"><b>{f.name}</b><small>{f.blurb}</small></span>
-                        <span className="st-radio" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
-
-                  <ul className="st-checks">
-                    <li><CheckIcon />Table structure, every row, keys and auto-numbering</li>
-                    {format === 'postgres' ? (
-                      <>
-                        <li><CheckIcon />One transaction: if anything fails, nothing is imported</li>
-                        <li><CheckIcon />Tables are locked with Row Level Security until you add policies</li>
-                      </>
-                    ) : (
-                      <>
-                        <li><CheckIcon />Views and triggers, restored over any older copy of the tables</li>
-                        <li><CheckIcon />Dates keep the same values on any server time zone</li>
-                      </>
-                    )}
-                  </ul>
-
-                  <button className="st-btn primary" onClick={download} disabled={busy}>
-                    <DownloadIcon />{busy ? 'Preparing your backup…' : `Download ${fmt.name} backup`}
-                  </button>
-                  <p className="st-fine">Contains customer names, balances and password hashes. Keep the file private.</p>
+            {/* ---------- download ---------- */}
+            <div className="st-row">
+              <div className="st-label">
+                <h3>Download a backup</h3>
+                <p>A complete copy of every table, for all branches: customers, transactions, vouchers, users and the audit log.</p>
+              </div>
+              <div className="st-control">
+                <div className="st-seg" role="radiogroup" aria-label="Backup format">
+                  {FORMATS.map((f) => (
+                    <button key={f.id} type="button" role="radio" aria-checked={format === f.id}
+                      className={format === f.id ? 'on' : ''} onClick={() => setFormat(f.id)}>
+                      {f.name}
+                    </button>
+                  ))}
                 </div>
+                <p className="st-hint">{fmt.blurb}</p>
+                <button className="st-btn primary" onClick={download} disabled={busy}>
+                  <DownloadIcon />{busy ? 'Preparing your backup…' : 'Download backup (.sql)'}
+                </button>
+                <ul className="st-checks">
+                  {format === 'postgres' ? (
+                    <>
+                      <li><CheckIcon />One transaction: if anything fails, nothing is imported</li>
+                      <li><CheckIcon />Locked with Row Level Security until you add policies</li>
+                    </>
+                  ) : (
+                    <>
+                      <li><CheckIcon />Includes views and triggers</li>
+                      <li><CheckIcon />Dates restore to the same values on any server</li>
+                    </>
+                  )}
+                  <li><CheckIcon />Keys and auto-numbering carry over</li>
+                </ul>
+                <p className="st-fine">Contains customer names, balances and password hashes. Keep the file private.</p>
+              </div>
+            </div>
 
-                {/* ---------- what is inside ---------- */}
-                <div className="st-card">
-                  <div className="st-inside-head">
-                    <h3>What's inside</h3>
-                    <span>{status.tables.length} tables · {status.total_rows.toLocaleString()} rows · {bytesLabel(status.total_bytes)}</span>
-                  </div>
+            {/* ---------- reminder ---------- */}
+            <div className="st-row">
+              <div className="st-label">
+                <h3>Backup reminder</h3>
+                <p>Shows a bar at the top of every admin page when a backup is due.</p>
+              </div>
+              <div className="st-control">
+                <select className="st-select" aria-label="Remind me" value={status.interval_days} disabled={savingInterval}
+                  onChange={(e) => changeInterval(Number(e.target.value))}>
+                  {INTERVALS.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
+                </select>
+              </div>
+            </div>
+
+            {/* ---------- what is inside ---------- */}
+            <div className="st-row">
+              <div className="st-label">
+                <h3>What's included</h3>
+                <p>{status.tables.length} tables · {status.total_rows.toLocaleString()} rows · {bytesLabel(status.total_bytes)}. After restoring, the row counts should match.</p>
+              </div>
+              <div className="st-control">
+                <button type="button" className="st-btn" aria-expanded={showTables} onClick={() => setShowTables((v) => !v)}>
+                  {showTables ? 'Hide tables' : 'View tables'}
+                </button>
+              </div>
+              {showTables && (
+                <div className="st-full">
                   <table className="st-table">
                     <thead><tr><th>Table</th><th className="num">Rows</th><th className="num">Size</th></tr></thead>
                     <tbody>
@@ -249,40 +262,50 @@ function SettingsPage() {
                       ))}
                     </tbody>
                   </table>
-                  <p className="st-fine">After restoring, the row counts should match this list.</p>
                 </div>
-              </div>
+              )}
+            </div>
 
-              {/* ---------- history ---------- */}
-              <div className="st-card">
+            {/* ---------- history ---------- */}
+            <div className="st-row">
+              <div className="st-label">
                 <h3>Recent backups</h3>
+                <p>The last few downloads and who made them.</p>
+              </div>
+              <div className="st-control st-wide">
                 {status.history.length === 0 ? (
                   <p className="st-muted">Nothing downloaded yet.</p>
                 ) : (
-                  <ul className="st-history">
+                  <ol className="st-history">
                     {status.history.map((h) => (
                       <li key={h.id}>
-                        <span className="when">{dateStr(h.created_at)}</span>
-                        <span className="who">{h.username}</span>
-                        <span className="what">{formatName(h.format)}</span>
-                        <span className="size">{Number(h.tables_count)} tables · {Number(h.rows_count).toLocaleString()} rows · {bytesLabel(h.bytes)}</span>
+                        <span className="dot" aria-hidden="true" />
+                        <div>
+                          <b>{dateStr(h.created_at)}</b>
+                          <span>{h.username} · {formatName(h.format)} · {Number(h.tables_count)} tables · {Number(h.rows_count).toLocaleString()} rows · {bytesLabel(h.bytes)}</span>
+                        </div>
                       </li>
                     ))}
-                  </ul>
+                  </ol>
                 )}
               </div>
+            </div>
 
-              {/* ---------- restore help ---------- */}
-              <details className="st-how">
-                <summary>How to restore a backup</summary>
+            {/* ---------- restore ---------- */}
+            <div className="st-row last">
+              <div className="st-label">
+                <h3>Restoring a backup</h3>
+                <p>Put a downloaded file into a new database.</p>
+              </div>
+              <div className="st-control st-wide">
                 <div className="st-how-grid">
                   <div>
                     <h4>Supabase</h4>
                     <ol>
                       <li>Create a new Supabase project (an empty database).</li>
-                      <li>Open <b>SQL Editor</b> and paste the whole <code>-supabase.sql</code> file, then press <b>Run</b>.</li>
-                      <li>Big file? Use <code>psql "your-connection-string" -f file.sql</code> instead.</li>
-                      <li>Open <b>Table Editor</b> and compare the row counts with the list above.</li>
+                      <li>Open <b>SQL Editor</b>, paste the whole <code>-supabase.sql</code> file and press <b>Run</b>.</li>
+                      <li>Big file? Use <code>psql "your-connection-string" -f file.sql</code>.</li>
+                      <li>Open <b>Table Editor</b> and compare the row counts.</li>
                     </ol>
                   </div>
                   <div>
@@ -294,10 +317,10 @@ function SettingsPage() {
                     </ol>
                   </div>
                 </div>
-              </details>
-            </>
-          )}
-        </section>
+              </div>
+            </div>
+          </section>
+        )}
       </div>
     </Layout>
   );
@@ -305,111 +328,98 @@ function SettingsPage() {
 
 /* ---------------- icons ---------------- */
 const ico = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
-const DatabaseIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" {...ico}><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" /></svg>;
 const DownloadIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" {...ico}><path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></svg>;
-const CheckIcon = () => <svg width="15" height="15" viewBox="0 0 24 24" {...ico}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
+const CheckIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" {...ico}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
 const ShieldCheckIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" {...ico}><path d="M12 3 4.5 6v5.5c0 4.4 3.1 7.9 7.5 9.5 4.4-1.6 7.5-5.1 7.5-9.5V6L12 3Z" /><path d="m8.8 12 2.4 2.4 4-4.4" /></svg>;
 const AlertIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" {...ico}><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z" /><path d="M12 10v4.5M12 17.4v.01" /></svg>;
-const BellIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" {...ico}><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16ZM10 20.5a2 2 0 0 0 4 0" /></svg>;
-const BellOffIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" {...ico}><path d="M6 16V11c0-1 .2-1.900.6-2.700M9 4.800A6 6 0 0 1 18 11v4M4 4l16 16M4.500 18H8M10 20.500a2 2 0 0 0 4 0" /></svg>;
+const BellOffIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" {...ico}><path d="M6 16V11c0-1 .2-1.9.6-2.7M9 4.8A6 6 0 0 1 18 11v4M4 4l16 16M4.5 18H8M10 20.5a2 2 0 0 0 4 0" /></svg>;
 
 /* ---------------- styles ---------------- */
 const CSS = `
-.st { --a:var(--brand-primary,#1b4332); --ink:#241c15; --mute:#7a6c5f; --line:#e8e0d5; --bg:#faf7f2; --card:#fff;
+.st { --a:var(--brand-primary,#1b4332); --ink:#241c15; --mute:#7a6c5f; --line:#e8e0d5; --card:#fff;
   --green:#2e7d4f; --green-soft:#e7f4ec; --warn:#8a5a06; --warn-soft:#fcf3dc; --warn-line:#efd9a0; --red:#b42318;
-  max-width:1100px; color:var(--ink); }
+  max-width:980px; color:var(--ink); }
 .st *, .st *::before, .st *::after { box-sizing:border-box; }
-.st h1, .st h2, .st h3, .st h4, .st p { margin:0; }
+.st h1, .st h2, .st h3, .st h4, .st p, .st ol, .st ul { margin:0; padding:0; }
+.st-head { margin-bottom:26px; }
 .st-head h1 { font-size:26px; font-weight:750; letter-spacing:-.02em; }
 .st-head p { margin-top:4px; font-size:14px; color:var(--mute); }
-.st-head { margin-bottom:22px; }
+.st-h2 { font-size:12px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--mute); margin-bottom:10px; }
 
-.st-section-head { margin-bottom:14px; }
-.st-section-head h2 { font-size:18px; font-weight:700; letter-spacing:-.01em; }
-.st-section-head p { margin-top:3px; font-size:13.5px; color:var(--mute); max-width:640px; line-height:1.5; }
-
-/* status */
-.st-status { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:16px 18px; margin-bottom:16px; border-radius:12px; border:1px solid var(--line); background:var(--card); }
-.st-status-ico { flex:none; width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:var(--green-soft); color:var(--green); }
-.st-status.warn { background:var(--warn-soft); border-color:var(--warn-line); }
-.st-status.warn .st-status-ico { background:#f6e3ac; color:var(--warn); }
-.st-status.off .st-status-ico { background:#f1ebe2; color:var(--mute); }
-.st-status-text { flex:1; min-width:240px; display:flex; flex-direction:column; gap:3px; }
-.st-status-text b { font-size:16px; font-weight:700; letter-spacing:-.01em; }
-.st-status.warn .st-status-text b { color:var(--warn); }
-.st-status-text span { font-size:13px; color:var(--mute); }
-.st-interval { display:flex; flex-direction:column; gap:4px; font-size:11.5px; font-weight:650; letter-spacing:.05em; text-transform:uppercase; color:var(--mute); }
-.st-interval span { display:inline-flex; align-items:center; gap:5px; }
-.st-interval select { font:inherit; font-size:13.5px; font-weight:550; letter-spacing:0; text-transform:none; color:var(--ink); height:36px; padding:0 30px 0 10px; border:1px solid var(--line); border-radius:9px; background:#fff; cursor:pointer; }
-.st-interval select:focus-visible, .st-btn:focus-visible, .st-fmt:focus-visible { outline:2px solid var(--a); outline-offset:2px; }
-
-/* cards */
-.st-grid { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); gap:16px; margin-bottom:16px; align-items:start; }
-.st-card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:0; }
-.st-section > .st-card { margin-bottom:16px; }
-.st-card h3 { font-size:15px; font-weight:700; margin-bottom:12px; }
+/* one panel, rows separated by hairlines */
+.st-panel { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.st-pad { padding:20px; }
 .st-muted { color:var(--mute); font-size:13.5px; }
-.st-error { border-color:#eec6c2; background:#fdf3f2; color:var(--red); display:flex; align-items:center; gap:14px; justify-content:space-between; }
+.st-error { padding:18px 20px; border-color:#eec6c2; background:#fdf3f2; color:var(--red); display:flex; align-items:center; justify-content:space-between; gap:14px; }
 
-/* format picker */
-.st-formats { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
-.st-fmt { display:flex; align-items:center; gap:12px; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer; padding:12px 14px; background:#fff; border:1px solid var(--line); border-radius:10px; transition:border-color .15s, background .15s; }
-.st-fmt:hover { border-color:color-mix(in srgb,var(--a) 40%,#fff); }
-.st-fmt.on { border-color:var(--a); background:color-mix(in srgb,var(--a) 6%,#fff); box-shadow:0 0 0 1px var(--a) inset; }
-.st-fmt-ico { flex:none; width:38px; height:38px; border-radius:10px; display:grid; place-items:center; background:#f1ebe2; color:var(--mute); }
-.st-fmt.on .st-fmt-ico { background:var(--a); color:#fff; }
-.st-fmt-text { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
-.st-fmt-text b { font-size:14px; font-weight:680; }
-.st-fmt-text small { font-size:12.5px; color:var(--mute); line-height:1.4; }
-.st-radio { flex:none; width:18px; height:18px; border-radius:50%; border:1.5px solid #cfc4b6; position:relative; }
-.st-fmt.on .st-radio { border-color:var(--a); }
-.st-fmt.on .st-radio::after { content:''; position:absolute; inset:3px; border-radius:50%; background:var(--a); }
+.st-status { display:flex; align-items:center; gap:16px; padding:20px 24px; background:var(--green-soft); border-bottom:1px solid #cfe6d7; }
+.st-status > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.st-status b { font-size:18px; font-weight:720; letter-spacing:-.015em; color:#1e5a38; }
+.st-status span:not(.st-status-ico) { font-size:13px; color:#4d7a60; }
+.st-status-ico { flex:none; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:#fff; color:var(--green); }
+.st-status.warn { background:var(--warn-soft); border-bottom-color:var(--warn-line); }
+.st-status.warn b { color:var(--warn); }
+.st-status.warn span:not(.st-status-ico) { color:#8f7436; }
+.st-status.warn .st-status-ico { color:var(--warn); }
+.st-status.off { background:#f6f1e9; border-bottom-color:var(--line); }
+.st-status.off b { color:var(--ink); }
+.st-status.off span:not(.st-status-ico) { color:var(--mute); }
+.st-status.off .st-status-ico { color:var(--mute); }
 
-.st-checks { list-style:none; margin:0 0 16px; padding:0; display:flex; flex-direction:column; gap:7px; }
-.st-checks li { display:flex; align-items:flex-start; gap:8px; font-size:13px; color:#4b4036; line-height:1.4; }
-.st-checks svg { flex:none; margin-top:1px; color:var(--green); }
+.st-row { display:grid; grid-template-columns:minmax(200px,300px) minmax(0,1fr); gap:20px 40px; align-items:start; padding:22px 24px; border-bottom:1px solid var(--line); }
+.st-row.last { border-bottom:0; }
+.st-label h3 { font-size:14.5px; font-weight:700; letter-spacing:-.005em; }
+.st-label p { margin-top:5px; font-size:13px; line-height:1.5; color:var(--mute); }
+.st-control { display:flex; flex-direction:column; align-items:flex-start; gap:12px; min-width:0; }
+.st-full { grid-column:1 / -1; }
+.st-wide { width:100%; }
 
-.st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:13.5px; font-weight:650; padding:10px 16px; border-radius:10px; cursor:pointer; background:#fff; color:var(--ink); border:1px solid var(--line); }
+/* segmented format picker */
+.st-seg { display:inline-flex; padding:3px; background:#f1ebe2; border-radius:10px; max-width:100%; }
+.st-seg button { font:inherit; font-size:13px; font-weight:600; color:var(--mute); background:none; border:0; padding:8px 14px; border-radius:8px; cursor:pointer; white-space:nowrap; }
+.st-seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(36,28,21,.14); }
+.st-seg button:focus-visible, .st-btn:focus-visible, .st-select:focus-visible { outline:2px solid var(--a); outline-offset:2px; }
+.st-hint { font-size:13px; color:var(--mute); line-height:1.5; margin-top:-2px; }
+
+.st-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-size:13.5px; font-weight:650; padding:9px 16px; border-radius:10px; cursor:pointer; background:#fff; color:var(--ink); border:1px solid var(--line); }
 .st-btn:hover:not(:disabled) { border-color:var(--a); color:var(--a); }
-.st-btn.primary { width:100%; background:var(--a); color:#fff; border-color:var(--a); padding:12px 16px; font-size:14px; }
+.st-btn.primary { background:var(--a); color:#fff; border-color:var(--a); padding:11px 20px; font-size:14px; }
 .st-btn.primary:hover:not(:disabled) { filter:brightness(.92); color:#fff; }
 .st-btn:disabled { opacity:.65; cursor:default; }
-.st-fine { margin-top:10px; font-size:12px; color:var(--mute); line-height:1.45; }
+.st-select { font:inherit; font-size:14px; font-weight:550; color:var(--ink); height:40px; padding:0 34px 0 12px; border:1px solid var(--line); border-radius:10px; background:#fff; cursor:pointer; min-width:190px; }
 
-/* inside */
-.st-inside-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
-.st-inside-head h3 { margin:0; }
-.st-inside-head span { font-size:12.5px; color:var(--mute); font-variant-numeric:tabular-nums; }
-.st-table { width:100%; border-collapse:collapse; font-size:13px; }
-.st-table th { text-align:left; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--mute); padding:6px 0; border-bottom:1px solid var(--line); }
-.st-table td { padding:7px 0; border-bottom:1px solid #f3ede4; font-family:var(--mono,ui-monospace,monospace); font-size:12.5px; }
+.st-checks { list-style:none; display:flex; flex-direction:column; gap:6px; }
+.st-checks li { display:flex; align-items:center; gap:8px; font-size:13px; color:#4b4036; }
+.st-checks svg { flex:none; color:var(--green); }
+.st-fine { font-size:12px; color:var(--mute); }
+
+/* tables */
+.st-table { width:100%; border-collapse:collapse; font-size:13px; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.st-table th { text-align:left; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--mute); padding:9px 14px; background:#faf7f2; border-bottom:1px solid var(--line); }
+.st-table td { padding:8px 14px; border-bottom:1px solid #f3ede4; font-family:var(--mono,ui-monospace,monospace); font-size:12.5px; }
 .st-table tr:last-child td { border-bottom:0; }
 .st-table .num { text-align:right; font-variant-numeric:tabular-nums; }
 
-/* history */
-.st-history { list-style:none; margin:0; padding:0; }
-.st-history li { display:grid; grid-template-columns:minmax(150px,1.2fr) minmax(70px,.6fr) minmax(70px,.6fr) minmax(0,2fr); gap:12px; padding:9px 0; border-top:1px solid #f3ede4; font-size:13px; align-items:center; }
-.st-history li:first-child { border-top:0; padding-top:2px; }
-.st-history .who { font-weight:600; }
-.st-history .what { color:var(--a); font-weight:600; }
-.st-history .size { color:var(--mute); font-variant-numeric:tabular-nums; text-align:right; }
+/* history timeline */
+.st-history { list-style:none; position:relative; display:flex; flex-direction:column; gap:16px; }
+.st-history li { position:relative; display:flex; gap:14px; }
+.st-history li::before { content:''; position:absolute; left:4px; top:14px; bottom:-18px; width:1px; background:var(--line); }
+.st-history li:last-child::before { display:none; }
+.st-history .dot { flex:none; width:9px; height:9px; margin-top:6px; border-radius:50%; background:var(--a); }
+.st-history b { display:block; font-size:13.5px; font-weight:650; }
+.st-history span:not(.dot) { font-size:12.5px; color:var(--mute); }
 
-/* how to */
-.st-how { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:0 18px; }
-.st-how summary { cursor:pointer; padding:14px 0; font-size:14px; font-weight:650; list-style:none; display:flex; justify-content:space-between; align-items:center; }
-.st-how summary::-webkit-details-marker { display:none; }
-.st-how summary::after { content:'+'; font-size:18px; color:var(--mute); }
-.st-how[open] summary::after { content:'–'; }
-.st-how-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px; padding:2px 0 18px; }
-.st-how h4 { font-size:13px; margin-bottom:8px; }
-.st-how ol { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:7px; font-size:13px; line-height:1.5; color:#4b4036; }
-.st-how code { font-family:var(--mono,ui-monospace,monospace); font-size:12px; background:#f4eee5; padding:1px 5px; border-radius:4px; word-break:break-all; }
+/* restore */
+.st-how-grid { display:grid; grid-template-columns:1fr 1fr; gap:28px; }
+.st-how-grid h4 { font-size:13px; font-weight:700; margin-bottom:8px; }
+.st-how-grid ol { padding-left:18px; display:flex; flex-direction:column; gap:7px; font-size:13px; line-height:1.5; color:#4b4036; }
+.st-how-grid code { font-family:var(--mono,ui-monospace,monospace); font-size:12px; background:#f4eee5; padding:1px 5px; border-radius:4px; word-break:break-all; }
 
-@media (max-width:860px) {
-  .st-grid, .st-how-grid { grid-template-columns:1fr; }
-  .st-history li { display:flex; flex-wrap:wrap; gap:2px 12px; }
-  .st-history .when, .st-history .size { flex-basis:100%; }
-  .st-history .size { text-align:left; }
+@media (max-width:820px) {
+  .st-row { grid-template-columns:1fr; gap:14px; padding:18px 18px; }
+  .st-status { padding:18px; }
+  .st-how-grid { grid-template-columns:1fr; gap:20px; }
+  .st-select, .st-btn.primary { width:100%; }
 }
 `;
 
