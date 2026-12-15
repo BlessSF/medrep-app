@@ -2,18 +2,45 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useParams } from 'next/navigation';
+import Link from 'next/link';
 import Layout from '../../../../components/Layout';
 import RequireAuth from '../../../../components/RequireAuth';
-import { Banner, EditableCell, StatCard } from '../../../../components/ui';
+import Monogram from '../../../../components/Monogram';
+import PfEditCell from '../../../../components/PfEditCell';
+import { Banner } from '../../../../components/ui';
 import api, { ApiError } from '../../../../api/client';
-import { money, MONTH_NAMES } from '../../../../lib/format';
-import { IconTrash } from '../../../../components/icons';
+import { money, dateStr, MONTH_NAMES } from '../../../../lib/format';
+import { IconTrash, IconDownload } from '../../../../components/icons';
+
+const TYPES: Array<{ value: string; label: string }> = [
+  { value: 'dinein', label: 'Dine In' },
+  { value: 'takeout', label: 'Takeout' },
+  { value: 'deposit', label: 'Deposit' },
+  { value: 'cashout', label: 'Cash Out' },
+  { value: 'interest', label: 'Interest' },
+  { value: 'giftcard', label: 'Gift Card' },
+];
+
+const signed = (n: number) => (n < 0 ? '−' : '') + money(Math.abs(n));
+
+// balance < 0 -> owes the company ("Payable"); >= 0 -> "Receivable"
+function position(b: number): { tone: 'in' | 'out' | 'even'; label: string } {
+  if (Math.abs(b) < 0.005) return { tone: 'even', label: 'Settled' };
+  return b < 0 ? { tone: 'out', label: 'Payable' } : { tone: 'in', label: 'Receivable' };
+}
+
+// "Dec 4, 2026, 05:55 PM" -> ["Dec 4, 2026", "05:55 PM"] (falls back to the whole string).
+function splitWhen(v: string): [string, string] {
+  const s = dateStr(v);
+  const i = s.lastIndexOf(', ');
+  return i > 0 ? [s.slice(0, i), s.slice(i + 2)] : [s, ''];
+}
 
 function CustomerProfilePage() {
   const params = useParams();
   const name = decodeURIComponent(String(params.name || ''));
   const [data, setData] = useState<any | null>(null);
-  // '' now means "All years" instead of defaulting to the current year.
+  // '' means "All years" / "All months".
   const [year, setYear] = useState<number | ''>(new Date().getFullYear());
   const [month, setMonth] = useState<number | ''>('');
   const [msg, setMsg] = useState<{ text: string; kind: 'success' | 'error' } | null>(null);
@@ -28,12 +55,9 @@ function CustomerProfilePage() {
   useEffect(() => { if (name) load(); }, [name, year, month]);
 
   // Running total: same per-row delta formula the backend uses for the
-  // overall balance (compute_balance in api_helpers.php), just applied
-  // cumulatively in chronological order instead of summed all at once.
-  // Records come back newest-first, so we walk oldest-first to accumulate,
-  // then map the totals back onto the original (newest-first) row order.
-  // NOTE: this hook must run before any early return below (Rules of Hooks) —
-  // it guards internally against `data` being null on the first render.
+  // overall balance (compute_balance in api_helpers.php), applied
+  // cumulatively oldest-first, then mapped back onto the newest-first rows.
+  // Must stay above any early return (Rules of Hooks).
   const runningTotals = useMemo(() => {
     const rows = [...(data?.records || [])].reverse();
     let running = 0;
@@ -75,8 +99,7 @@ function CustomerProfilePage() {
     load();
   }
 
-  // Download links for this medrep's transactions, honoring whatever
-  // year/month filter is currently applied to the table above.
+  // Download links honour the year/month filter applied to the table.
   function exportUrl(format: 'csv' | 'xlsx' | 'pdf') {
     const params = new URLSearchParams({ medrep: name, format });
     if (year !== '') params.set('year', String(year));
@@ -87,16 +110,18 @@ function CustomerProfilePage() {
   if (!data) return <Layout><div className="empty-state">Loading…</div></Layout>;
 
   const t = data.totals;
+  const bal = position(Number(t.balance));
   const yearlySummary: Array<{ year: number; net: number }> = data.yearly_summary || [];
 
-  // Options for the year filter: "All years" plus a range covering every
-  // year that actually has history for this customer (falls back to a
-  // handful of recent years if there's no history yet).
   const currentYear = new Date().getFullYear();
   const historyYears = yearlySummary.map((y) => y.year);
   const minYear = historyYears.length ? Math.min(...historyYears, currentYear) : currentYear - 5;
   const yearOptions: number[] = [];
   for (let y = currentYear; y >= minYear; y--) yearOptions.push(y);
+
+  const num = (v: any) => (Number(v) > 0 ? Number(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : null);
+  const isBlocked = !!data.blocked;
+  const company: string = data.employee.company || '';
 
   return (
     <Layout
@@ -104,180 +129,247 @@ function CustomerProfilePage() {
         <span className={`sidebar-status-dot ${data.blocked ? 'blocked' : 'active'}`} title={data.blocked ? 'Blocked' : 'Active'} />
       }
     >
-      <div className="topline">
-        <h1>{data.employee.name}</h1>
-      </div>
-      <p className="muted" style={{ marginTop: -12, marginBottom: 16 }}>{data.employee.company}</p>
-      <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
+      <div className="pf">
+        <nav className="pf-crumb" aria-label="Breadcrumb">
+          <Link href="/admin/customers">Customers</Link>
+          <span aria-hidden="true">/</span>
+          <b>{data.employee.name}</b>
+        </nav>
 
-      <div className="stat-row">
-        <StatCard label="Balance" value={money(t.balance)} negative={t.balance < 0} />
-        <StatCard label="Total deposit" value={money(t.total_deposit)} />
-        <StatCard label="Total payable" value={money(t.total_payable)} />
-        <StatCard label="Total cashed out" value={money(t.total_cashout)} />
-        <StatCard label="Gift card balance" value={money(t.giftcard_balance)} />
-      </div>
-
-      {yearlySummary.length > 0 && (
-        <div className="card" style={{ marginBottom: 20 }}>
-          <h2 style={{ marginBottom: 12 }}>Yearly summary</h2>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {yearlySummary.map((y) => (
-              <span key={y.year} className={`balance-pill ${y.net < 0 ? 'receivable' : 'payable'}`}>
-                {y.year}: {y.net < 0 ? 'Payable' : 'Balance'} {money(Math.abs(y.net))}
-              </span>
-            ))}
+        <header className="pf-head">
+          <Monogram name={data.employee.name} size="lg" />
+          <div className="pf-title">
+            <h1>{data.employee.name}</h1>
+            <p>
+              {company ? <Link className="pf-co" href={`/admin/companies/${encodeURIComponent(company)}`}>{company}</Link> : 'No company'}
+              <span className={`pf-state ${isBlocked ? 'off' : 'on'}`}>{isBlocked ? 'Blocked' : 'Active'}</span>
+            </p>
           </div>
-        </div>
-      )}
+        </header>
 
-      <div className="card" style={{ marginBottom: 20 }}>
-        <h2>Quick add transaction</h2>
-        <form onSubmit={addQuick}>
-          <div className="form-row">
-            <div className="field">
-              <label>Type</label>
-              <select value={quickAdd.type} onChange={(e) => setQuickAdd((f) => ({ ...f, type: e.target.value }))}>
-                <option value="dinein">Dine In</option>
-                <option value="takeout">Takeout</option>
-                <option value="deposit">Deposit</option>
-                <option value="cashout">Cash Out</option>
-                <option value="interest">Interest</option>
-                <option value="giftcard">Gift Card</option>
-              </select>
+        <Banner message={msg?.text || ''} kind={msg?.kind || 'success'} />
+
+        <section className="pf-hero" aria-label="Balance summary">
+          <div className={`pf-card pf-balance ${bal.tone}`}>
+            <span className="pf-label">Current balance</span>
+            <span className="pf-big">{signed(Number(t.balance))}</span>
+            <span className={`pf-tag ${bal.tone}`}>{bal.label}</span>
+            {yearlySummary.length > 0 && (
+              <ul className="pf-years" aria-label="Yearly summary">
+                {yearlySummary.map((y) => {
+                  const p = position(Number(y.net));
+                  return (
+                    <li key={y.year} className={p.tone}>
+                      <b>{y.year}</b>
+                      <span>{p.label} {money(Math.abs(y.net))}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          <div className="pf-minis">
+            <div className="pf-card pf-mini"><span className="pf-label">Total deposit</span><span className="pf-fig">{money(t.total_deposit)}</span></div>
+            <div className="pf-card pf-mini"><span className="pf-label">Total payable</span><span className="pf-fig">{money(t.total_payable)}</span></div>
+            <div className="pf-card pf-mini"><span className="pf-label">Cashed out</span><span className="pf-fig">{money(t.total_cashout)}</span></div>
+            <div className="pf-card pf-mini"><span className="pf-label">Gift card balance</span><span className="pf-fig">{money(t.giftcard_balance)}</span></div>
+          </div>
+        </section>
+
+        <section className="pf-card pf-add">
+          <div className="pf-bar">
+            <h2>Quick add</h2>
+            <small>Records a new transaction for {data.employee.name}</small>
+          </div>
+          <form onSubmit={addQuick}>
+            <div className="pf-chips" role="radiogroup" aria-label="Transaction type">
+              {TYPES.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={quickAdd.type === o.value}
+                  className={`pf-chip${quickAdd.type === o.value ? ' on' : ''}`}
+                  onClick={() => setQuickAdd((f) => ({ ...f, type: o.value }))}
+                >
+                  {o.label}
+                </button>
+              ))}
             </div>
-            <div className="field">
-              <label>Amount</label>
-              <input type="number" min="0" step="0.01" value={quickAdd.amount} onChange={(e) => setQuickAdd((f) => ({ ...f, amount: e.target.value }))} required />
-            </div>
-            <div className="field">
-              <label>Payment method</label>
-              <select
-                value={quickAdd.payment_method}
-                onChange={(e) => {
-                  const pm = e.target.value;
-                  setQuickAdd((f) => ({
-                    ...f,
-                    payment_method: pm,
-                    card: pm === 'card' ? (bankChoice === 'others' ? '' : (bankChoice === 'maya' ? 'Maya' : 'Metro Bank')) : '',
-                  }));
-                }}
-              >
-                <option value="na">N/A</option>
-                <option value="cash">Cash</option>
-                <option value="card">Card/Swipe</option>
-                <option value="paid">Paid</option>
-                <option value="giftcard">Gift Card</option>
-              </select>
-            </div>
-            {quickAdd.payment_method === 'card' && (
-              <div className="field">
-                <label>Bank</label>
+
+            <div className="pf-add-row">
+              <label className="pf-field pf-field-amount">
+                <span>Amount</span>
+                <div className="pf-amount">
+                  <b>₱</b>
+                  <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={quickAdd.amount} onChange={(e) => setQuickAdd((f) => ({ ...f, amount: e.target.value }))} required />
+                </div>
+              </label>
+
+              <label className="pf-field">
+                <span>Payment method</span>
                 <select
-                  value={bankChoice}
+                  value={quickAdd.payment_method}
                   onChange={(e) => {
-                    const choice = e.target.value as 'maya' | 'metrobank' | 'others';
-                    setBankChoice(choice);
+                    const pm = e.target.value;
                     setQuickAdd((f) => ({
                       ...f,
-                      card: choice === 'maya' ? 'Maya' : choice === 'metrobank' ? 'Metro Bank' : '',
+                      payment_method: pm,
+                      card: pm === 'card' ? (bankChoice === 'others' ? '' : (bankChoice === 'maya' ? 'Maya' : 'Metro Bank')) : '',
                     }));
                   }}
                 >
-                  <option value="maya">Maya</option>
-                  <option value="metrobank">Metro Bank</option>
-                  <option value="others">Others</option>
+                  <option value="na">N/A</option>
+                  <option value="cash">Cash</option>
+                  <option value="card">Card/Swipe</option>
+                  <option value="paid">Paid</option>
+                  <option value="giftcard">Gift Card</option>
                 </select>
-              </div>
-            )}
-            {quickAdd.payment_method === 'card' && bankChoice === 'others' && (
-              <div className="field">
-                <label>Specify card/bank name</label>
-                <input
-                  value={quickAdd.card}
-                  onChange={(e) => setQuickAdd((f) => ({ ...f, card: e.target.value }))}
-                  placeholder="Specify card/bank name"
-                  required
-                />
-              </div>
-            )}
-            <div className="field">
-              <label>Remarks</label>
-              <input value={quickAdd.remarks} onChange={(e) => setQuickAdd((f) => ({ ...f, remarks: e.target.value }))} />
+              </label>
+
+              {quickAdd.payment_method === 'card' && (
+                <label className="pf-field">
+                  <span>Bank</span>
+                  <select
+                    value={bankChoice}
+                    onChange={(e) => {
+                      const choice = e.target.value as 'maya' | 'metrobank' | 'others';
+                      setBankChoice(choice);
+                      setQuickAdd((f) => ({ ...f, card: choice === 'maya' ? 'Maya' : choice === 'metrobank' ? 'Metro Bank' : '' }));
+                    }}
+                  >
+                    <option value="maya">Maya</option>
+                    <option value="metrobank">Metro Bank</option>
+                    <option value="others">Others</option>
+                  </select>
+                </label>
+              )}
+
+              {quickAdd.payment_method === 'card' && bankChoice === 'others' && (
+                <label className="pf-field">
+                  <span>Card / bank name</span>
+                  <input value={quickAdd.card} onChange={(e) => setQuickAdd((f) => ({ ...f, card: e.target.value }))} placeholder="Specify card/bank name" required />
+                </label>
+              )}
+
+              <label className="pf-field pf-field-grow">
+                <span>Remarks <em>optional</em></span>
+                <input value={quickAdd.remarks} onChange={(e) => setQuickAdd((f) => ({ ...f, remarks: e.target.value }))} placeholder="e.g. balance last transaction" />
+              </label>
+
+              <button className="pf-btn primary pf-add-btn" type="submit">Add transaction</button>
+            </div>
+          </form>
+        </section>
+
+        <section className="pf-card">
+          <div className="pf-bar">
+            <div>
+              <h2>Transaction history</h2>
+              <small>
+                {data.records.length} entr{data.records.length === 1 ? 'y' : 'ies'} · {month === '' ? 'all months' : MONTH_NAMES[Number(month)]}, {year === '' ? 'all years' : year}
+              </small>
+            </div>
+            <div className="pf-tools">
+              <select aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value === '' ? '' : Number(e.target.value))}>
+                <option value="">All months</option>
+                {MONTH_NAMES.slice(1).map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+              </select>
+              <select aria-label="Year" value={year} onChange={(e) => setYear(e.target.value === '' ? '' : Number(e.target.value))}>
+                <option value="">All years</option>
+                {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <span className="pf-sep" aria-hidden="true" />
+              <a className="pf-btn" href={exportUrl('csv')} target="_blank" rel="noopener noreferrer"><IconDownload size={14} /> CSV</a>
+              <a className="pf-btn" href={exportUrl('xlsx')} target="_blank" rel="noopener noreferrer"><IconDownload size={14} /> Excel</a>
+              <a className="pf-btn" href={exportUrl('pdf')} target="_blank" rel="noopener noreferrer"><IconDownload size={14} /> PDF</a>
             </div>
           </div>
-          <button className="btn" type="submit">Add</button>
-        </form>
-      </div>
 
-      <div className="card">
-        <div className="topline" style={{ marginBottom: 12 }}>
-          <h2>Transaction history</h2>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select value={month} onChange={(e) => setMonth(e.target.value === '' ? '' : Number(e.target.value))}>
-              <option value="">All months</option>
-              {MONTH_NAMES.slice(1).map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-            </select>
-            <select value={year} onChange={(e) => setYear(e.target.value === '' ? '' : Number(e.target.value))}>
-              <option value="">All years</option>
-              {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
-            <a className="btn secondary small" href={exportUrl('csv')} target="_blank" rel="noopener noreferrer">⇩ CSV</a>
-            <a className="btn secondary small" href={exportUrl('xlsx')} target="_blank" rel="noopener noreferrer">⇩ Excel</a>
-            <a className="btn secondary small" href={exportUrl('pdf')} target="_blank" rel="noopener noreferrer">⇩ PDF</a>
+          <div className="pf-table-wrap">
+            <table className="pf-table pf-wide">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th className="r">Dine In</th><th className="r">Takeout</th><th className="r">Deposit</th>
+                  <th className="r">Cashout</th><th className="r">Interest</th><th className="r">Gift Card</th>
+                  <th>Transfer</th><th>Method</th>
+                  <th className="r">Running total</th>
+                  <th>Remarks</th>
+                  <th className="pf-act-h"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.records.length === 0 && <tr><td colSpan={12} className="pf-none">No transactions in this period.</td></tr>}
+                {data.records.map((r: any) => {
+                  const running = runningTotals.get(r.id) ?? 0;
+                  const p = position(running);
+                  const [d, tm] = splitWhen(r.created_at);
+                  const transferName = r.sender_amount > 0 ? r.receiver_name : (r.receiver_amount > 0 ? r.sender_name : '');
+                  const transferAmount = r.sender_amount > 0 ? r.sender_amount : (r.receiver_amount > 0 ? r.receiver_amount : 0);
+                  const rowBlocked = r.block && String(r.block).toLowerCase() === 'block';
+                  const method = (r.payment_method || '').toString().trim();
+                  const hasMethod = method !== '' && method.toLowerCase() !== 'na';
+                  const amountCell = (field: string, extra = '') => (
+                    <td className={`r pf-money${extra}`}>
+                      <PfEditCell
+                        value={r[field] > 0 ? String(r[field]) : ''}
+                        display={num(r[field]) ?? <span className="pf-dash">—</span>}
+                        onSave={(v: string) => updateField(r.id, field, v)}
+                      />
+                    </td>
+                  );
+                  return (
+                    <tr key={r.id} className={`pf-row ${p.tone}`}>
+                      <td className="pf-when-cell">
+                        <PfEditCell
+                          value={r.created_at}
+                          title="Click to edit (server time)"
+                          display={<><span className="pf-d">{d}</span>{tm && <span className="pf-t">{tm}</span>}</>}
+                          onSave={(v: string) => updateField(r.id, 'created_at', v)}
+                        />
+                        <span className="pf-by">
+                          {r.cashier || '—'}
+                          {rowBlocked && <em className="pf-state off">Blocked</em>}
+                        </span>
+                      </td>
+                      {amountCell('dinein')}
+                      {amountCell('takeout')}
+                      {amountCell('deposit', ' pf-credit')}
+                      {amountCell('cashout')}
+                      {amountCell('interest')}
+                      {amountCell('giftcard')}
+                      <td>
+                        {transferAmount > 0
+                          ? <><span className="pf-sub-name">{transferName || '—'}</span><span className="pf-sub-amt">{money(transferAmount)}</span></>
+                          : <span className="pf-dash">—</span>}
+                      </td>
+                      <td>
+                        {hasMethod
+                          ? <><span className="pf-method">{method}</span>{r.card && <span className="pf-sub-name">{r.card}</span>}</>
+                          : <span className="pf-dash">—</span>}
+                      </td>
+                      <td className="r">
+                        <span className={`pf-bal ${p.tone}`}>{signed(running)}</span>
+                        <span className={`pf-cap ${p.tone}`}>{p.label}</span>
+                      </td>
+                      <td className="pf-remarks-cell">
+                        <PfEditCell
+                          value={r.remarks || ''}
+                          display={r.remarks ? <span className="pf-remarks">{r.remarks}</span> : <span className="pf-dash">Add note</span>}
+                          onSave={(v: string) => updateField(r.id, 'remarks', v)}
+                        />
+                      </td>
+                      <td className="pf-act">
+                        <button className="pf-del" title="Delete transaction" aria-label="Delete transaction" onClick={() => deleteRow(r.id)}><IconTrash size={15} /></button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
-        <div className="table-scroll">
-        <table className="col-divided">
-          <thead>
-            <tr>
-              <th className="nowrap-cell">Date</th><th>Cashier</th>
-              <th className="num">Dine In</th><th className="num">Takeout</th><th className="num">Deposit</th>
-              <th className="num">Cashout</th><th className="num">Interest</th><th className="num">Gift Card</th>
-              <th>Transfer Name</th><th className="num">Transfer Amount</th>
-              <th>Payment Method</th><th>Bank</th>
-              <th className="num">Running Total</th><th>Type</th><th>Status</th><th>Remarks</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.records.length === 0 && <tr><td colSpan={17} className="empty-state">No transactions in this period.</td></tr>}
-            {data.records.map((r: any) => {
-              const running = runningTotals.get(r.id) ?? 0;
-              const transferName = r.sender_amount > 0 ? r.receiver_name : (r.receiver_amount > 0 ? r.sender_name : '');
-              const transferAmount = r.sender_amount > 0 ? r.sender_amount : (r.receiver_amount > 0 ? r.receiver_amount : 0);
-              return (
-              <tr key={r.id}>
-                <td className="nowrap-cell"><EditableCell value={r.created_at} onSave={(v) => updateField(r.id, 'created_at', v)} /></td>
-                <td className="muted">{r.cashier || '—'}</td>
-                <td className="num"><EditableCell value={r.dinein > 0 ? r.dinein : ''} onSave={(v) => updateField(r.id, 'dinein', v)} /></td>
-                <td className="num"><EditableCell value={r.takeout > 0 ? r.takeout : ''} onSave={(v) => updateField(r.id, 'takeout', v)} /></td>
-                <td className="num"><EditableCell value={r.deposit > 0 ? r.deposit : ''} onSave={(v) => updateField(r.id, 'deposit', v)} /></td>
-                <td className="num"><EditableCell value={r.cashout > 0 ? r.cashout : ''} onSave={(v) => updateField(r.id, 'cashout', v)} /></td>
-                <td className="num"><EditableCell value={r.interest > 0 ? r.interest : ''} onSave={(v) => updateField(r.id, 'interest', v)} /></td>
-                <td className="num"><EditableCell value={r.giftcard > 0 ? r.giftcard : ''} onSave={(v) => updateField(r.id, 'giftcard', v)} /></td>
-                <td className="muted">{transferName || '—'}</td>
-                <td className="num">{transferAmount > 0 ? money(transferAmount) : '—'}</td>
-                <td className="muted">{r.payment_method || '—'}</td>
-                <td className="muted">{r.card || '—'}</td>
-                <td className="num">
-                  <span className={`balance-pill ${running < 0 ? 'receivable' : 'payable'}`}>{money(Math.abs(running))}</span>
-                </td>
-                <td><span className={`badge ${running < 0 ? 'blocked' : 'active'}`}>{running < 0 ? 'Payable' : 'Receivable'}</span></td>
-                <td>
-                  {r.block && r.block.toLowerCase() === 'block'
-                    ? <span className="badge blocked">Blocked</span>
-                    : <span className="badge active">Active</span>}
-                </td>
-                <td className="muted"><EditableCell value={r.remarks || ''} onSave={(v) => updateField(r.id, 'remarks', v)} /></td>
-                <td className="actions-cell">
-                  <button className="icon-btn danger" title="Delete" onClick={() => deleteRow(r.id)}><IconTrash /></button>
-                </td>
-              </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        </div>
+        </section>
       </div>
     </Layout>
   );
