@@ -1798,3 +1798,29 @@ tr.is-blocked .mr-person a.n { color:var(--mute); }
 
 /* light column dividers */
 .pf-edge th:not(:last-child), .pf-edge td:not(:last-child) { border-right:1px solid #ebe4d9; }
+/* ================================================================
+   Voucher monitoring on phones
+   ================================================================ */
+/* Keep the table a real table, so only .vm-table-wrap scrolls and the
+   header stays put (undoes the general "table" fallback above). */
+@media (max-width:860px) {
+  .vm-table { display:table; overflow:visible; }
+}
+@media (max-width:700px) {
+  /* Nothing may be wider than the screen */
+  .vm, .vm-panel, .vm-table-wrap { min-width:0; max-width:100%; }
+
+  .vm-search-wrap, .vm-range { flex:1 1 100%; min-width:0; }
+
+  /* Filters wrap onto more lines instead of stretching the page */
+  .vm-seg { display:flex; flex-wrap:wrap; gap:3px; width:100%; }
+  .vm-seg button { flex:1 1 auto; justify-content:center; padding:8px 10px; white-space:nowrap; }
+
+  .vm-table-wrap { max-height:70vh; }
+
+  /* Only the series number stays frozen; status scrolls with the rest */
+  .vm-table th:nth-child(1), .vm-table td:nth-child(1) { width:100px; min-width:100px; border-right:1px solid var(--line); }
+  .vm-table th:nth-child(2), .vm-table td:nth-child(2) { left:auto; width:auto; min-width:118px; box-shadow:none; }
+  .vm-table td:nth-child(2) { position:static; }
+  .vm-table thead th:nth-child(2) { z-index:2; }
+}
