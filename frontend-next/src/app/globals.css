@@ -1795,3 +1795,6 @@ tr.is-blocked .mr-person a.n { color:var(--mute); }
 .pf-table .c, .pf-table th.c { text-align:center; }
 .pf-dot { display:inline-block; width:12px; height:12px; border-radius:50%; background:var(--green); box-shadow:0 0 0 4px var(--green-soft); vertical-align:middle; }
 .pf-dot.off { background:var(--red); box-shadow:0 0 0 4px var(--red-soft); }
+
+/* light column dividers */
+.pf-edge th:not(:last-child), .pf-edge td:not(:last-child) { border-right:1px solid #ebe4d9; }
