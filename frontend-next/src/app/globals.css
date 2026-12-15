@@ -1733,3 +1733,60 @@ tr.is-blocked .mr-person a.n { color:var(--mute); }
   .pf-field-amount, .pf-field { width:100%; }
   .pf-add-btn { width:100%; }
 }
+
+/* ---- Customers list: receivable / payable at a glance ---- */
+.pf-clear { font-size:12.5px; font-weight:600; color:var(--mute); text-decoration:none; }
+.pf-clear:hover { color:var(--a); }
+.pf-pos { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:18px; }
+.pf-pos-card { display:flex; flex-direction:column; gap:4px; text-align:left; cursor:pointer; padding:18px 22px; border-radius:14px; border:1.5px solid transparent; font:inherit; color:var(--ink); transition:box-shadow .12s, transform .12s; }
+.pf-pos-card:hover { box-shadow:0 4px 14px rgba(35,29,23,.08); }
+.pf-pos-card:focus-visible { outline:2px solid var(--a); outline-offset:2px; }
+.pf-pos-card.in { background:var(--green-soft); border-color:#c6e4d2; }
+.pf-pos-card.out { background:var(--red-soft); border-color:#f3c7c2; }
+.pf-pos-card.in.on { border-color:var(--green); }
+.pf-pos-card.out.on { border-color:var(--red); }
+.pf-pos-top { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; }
+.pf-pos-top i { font-style:normal; font-size:11px; }
+.pf-pos-card.in .pf-pos-top, .pf-pos-card.in .pf-pos-amt { color:var(--green); }
+.pf-pos-card.out .pf-pos-top, .pf-pos-card.out .pf-pos-amt { color:var(--red); }
+.pf-pos-amt { font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:30px; font-weight:600; letter-spacing:-.02em; line-height:1.15; }
+.pf-pos-sub { font-size:12.5px; color:#5b5249; }
+
+.pf-chips-tight { margin-bottom:0; }
+.pf-chip em { font-style:normal; font-weight:650; margin-left:6px; opacity:.7; }
+.pf-chip.in:not(.on) { color:var(--green); }
+.pf-chip.out:not(.on) { color:var(--red); }
+.pf-chip.in.on { background:var(--green); border-color:var(--green); }
+.pf-chip.out.on { background:var(--red); border-color:var(--red); }
+
+.pf-edge .pf-row td:first-child { box-shadow:inset 4px 0 0 transparent; }
+.pf-edge .pf-row.out td:first-child { box-shadow:inset 4px 0 0 var(--red); }
+.pf-edge .pf-row.in td:first-child { box-shadow:inset 4px 0 0 var(--green); }
+.pf-who2 { display:flex; align-items:center; gap:12px; }
+.pf-name { display:block; font-weight:700; font-size:13px; text-transform:uppercase; color:var(--ink); text-decoration:none; letter-spacing:.01em; }
+.pf-name:hover { color:var(--a); text-decoration:underline; }
+.pf-comp { display:block; font-size:12px; text-transform:uppercase; color:var(--mute); text-decoration:none; }
+.pf-comp:hover { color:var(--a); }
+
+/* the balance cell carries the colour for the whole row */
+.pf-balh { padding-right:18px; }
+.pf-table td.pf-balcell { text-align:right; padding-right:18px; background:#f7f3ec; }
+.pf-balcell b { display:block; font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:15px; font-weight:650; white-space:nowrap; }
+.pf-balcell span { display:block; margin-top:2px; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+.pf-balcell i { font-style:normal; font-size:9px; vertical-align:1px; }
+.pf-table td.pf-balcell.in { background:var(--green-soft); color:var(--green); }
+.pf-table td.pf-balcell.out { background:var(--red-soft); color:var(--red); }
+.pf-table tbody tr:hover td.pf-balcell.in { background:#d9eee2; }
+.pf-table tbody tr:hover td.pf-balcell.out { background:#fbdcd8; }
+
+.pf-acts { white-space:nowrap; text-align:right; }
+.pf-ico { display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; margin-left:2px; border:1px solid transparent; border-radius:9px; background:transparent; color:#6b6157; cursor:pointer; text-decoration:none; transition:background .12s, border-color .12s, color .12s; }
+.pf-ico:hover { background:#f7f3ec; border-color:var(--line); color:var(--ink); }
+.pf-ico.warn:hover { background:#fcf1d9; border-color:#ecd6a0; color:#a76a0a; }
+.pf-ico.danger:hover { background:var(--red-soft); border-color:#f3c7c2; color:var(--red); }
+.pf-ico:focus-visible { outline:2px solid var(--a); outline-offset:2px; }
+
+@media (max-width:720px) {
+  .pf-pos { grid-template-columns:1fr; gap:12px; }
+  .pf-pos-amt { font-size:26px; }
+}
