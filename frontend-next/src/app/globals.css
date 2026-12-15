@@ -1790,3 +1790,8 @@ tr.is-blocked .mr-person a.n { color:var(--mute); }
   .pf-pos { grid-template-columns:1fr; gap:12px; }
   .pf-pos-amt { font-size:26px; }
 }
+
+/* status as a dot (green = active, red = blocked) */
+.pf-table .c, .pf-table th.c { text-align:center; }
+.pf-dot { display:inline-block; width:12px; height:12px; border-radius:50%; background:var(--green); box-shadow:0 0 0 4px var(--green-soft); vertical-align:middle; }
+.pf-dot.off { background:var(--red); box-shadow:0 0 0 4px var(--red-soft); }

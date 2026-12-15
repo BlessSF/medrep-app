@@ -17,6 +17,8 @@ interface Medrep {
   balance: number;
   total_deposit: number;
   total_payable: number;
+  total_cashout?: number;
+  giftcard_balance?: number;
   blocked: boolean;
   last_activity: string;
 }
@@ -195,14 +197,16 @@ function CustomersPage() {
                   <th>Medrep</th>
                   <th className="r">Deposit</th>
                   <th className="r">Payable</th>
+                  <th className="r">Cashout</th>
+                  <th className="r">Gift Card</th>
                   <th className="r pf-balh">Balance</th>
+                  <th className="c">Status</th>
                   <th>Last activity</th>
-                  <th>Status</th>
                   <th className="r">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {shown.length === 0 && <tr><td colSpan={7} className="pf-none">No medreps found.</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={9} className="pf-none">No medreps found.</td></tr>}
                 {shown.map((m) => {
                   const b = Number(m.balance) || 0;
                   const t = tone(b);
@@ -219,12 +223,21 @@ function CustomersPage() {
                       </td>
                       <td className="r pf-money">{Number(m.total_deposit) > 0 ? money(m.total_deposit) : <span className="pf-dash">—</span>}</td>
                       <td className="r pf-money">{Number(m.total_payable) > 0 ? money(m.total_payable) : <span className="pf-dash">—</span>}</td>
+                      <td className="r pf-money">{Number(m.total_cashout) > 0 ? money(m.total_cashout) : <span className="pf-dash">—</span>}</td>
+                      <td className="r pf-money">{Number(m.giftcard_balance) > 0 ? money(m.giftcard_balance) : <span className="pf-dash">—</span>}</td>
                       <td className={`pf-balcell ${t}`}>
                         <b>{b < 0 ? '−' : ''}{money(Math.abs(b))}</b>
                         <span><i aria-hidden="true">{ARROW[t]}</i> {LABEL[t]}</span>
                       </td>
+                      <td className="c">
+                        <span
+                          className={`pf-dot ${m.blocked ? 'off' : 'on'}`}
+                          role="img"
+                          title={m.blocked ? 'Blocked' : 'Active'}
+                          aria-label={m.blocked ? 'Blocked' : 'Active'}
+                        />
+                      </td>
                       <td className="pf-when">{m.last_activity ? dateStr(m.last_activity) : <span className="pf-dash">—</span>}</td>
-                      <td><span className={`pf-state ${m.blocked ? 'off' : 'on'}`}>{m.blocked ? 'Blocked' : 'Active'}</span></td>
                       <td className="pf-acts">
                         <a
                           className="pf-ico"
