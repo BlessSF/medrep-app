@@ -1824,3 +1824,9 @@ tr.is-blocked .mr-person a.n { color:var(--mute); }
   .vm-table td:nth-child(2) { position:static; }
   .vm-table thead th:nth-child(2) { z-index:2; }
 }
+/* clear (✕) button inside the voucher date fields */
+.vm-date > span { flex:1; min-width:0; }
+.vm-date.has { min-width:176px; }
+.vm-date .clr { position:relative; z-index:1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; width:24px; height:24px; margin:0 -2px 0 0; border:0; border-radius:50%; background:transparent; color:#a89a8a; cursor:pointer; transition:background .12s, color .12s; }
+.vm-date .clr:hover, .vm-date .clr:focus-visible { background:#fdecea; color:#b42318; outline:none; }
+@media (hover:none) { .vm-date .clr { width:32px; height:32px; } }
